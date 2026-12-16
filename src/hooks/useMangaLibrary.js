@@ -138,10 +138,35 @@ export function useMangaLibrary() {
     }
   }, [mangaList, setMangaList, saveLibrary]);
 
+  /**
+   * Record the chapter and page being read (library entries only): drives progress, Continue reading and History.
+   * @param {Array} chapters - the readable chapters (no official-site-only ones), newest first
+   * @param {number} page - 0-based page to resume at
+   */
+  const markChapterRead = useCallback(async (manga, chapter, chapters = [], page = 0) => {
+    const index = mangaList.findIndex(m => m.id === manga.id && m.source_id === manga.source_id);
+    if (index === -1 || !chapter) return;
+    const pos = chapters.findIndex(c => c.id === chapter.id);
+    const entry = mangaList[index];
+    const updated = [...mangaList];
+    updated[index] = {
+      ...entry,
+      last_read: {
+        id: chapter.id, number: chapter.number ?? null, volume: chapter.volume ?? null,
+        title: chapter.title || '', page, at: new Date().toISOString(),
+      },
+      chapters_total: chapters.length || entry.chapters_total || 0,
+      chapters_read: pos === -1 ? entry.chapters_read || 0 : chapters.length - pos,
+    };
+    setMangaList(updated);
+    await saveLibrary();
+  }, [mangaList, setMangaList, saveLibrary]);
+
   return {
     addMangaToLibrary,
     updateMangaCategory,
-    deleteMangaFromLibrary
+    deleteMangaFromLibrary,
+    markChapterRead
   };
 }
 

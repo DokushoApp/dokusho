@@ -1,6 +1,7 @@
 import * as React from "react"
 
-const MOBILE_BREAKPOINT = 768
+// Desktop app: the sidebar collapses to an icon rail instead of turning into a drawer.
+const MOBILE_BREAKPOINT = 0
 
 export function useIsMobile() {
   const [isMobile, setIsMobile] = React.useState(undefined)

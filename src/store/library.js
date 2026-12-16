@@ -2,6 +2,7 @@ import {exists, readTextFile, writeTextFile} from "@tauri-apps/plugin-fs";
 import {BaseDirectory} from "@tauri-apps/api/path";
 import {atom} from "jotai";
 import {focusAtom} from "jotai-optics";
+import {libraryLandingAtom, settingsAtom} from "@/store/settings.js";
 
 const defaultLibrary = {
   manga: [],
@@ -10,6 +11,11 @@ const defaultLibrary = {
 }
 const libraryAtom = atom(defaultLibrary);
 const mangaListAtom = focusAtom(libraryAtom, optic=> optic.prop("manga"));
+// Shelf shown in Library (a category id or "continue"); null follows the landing setting. Set by the sidebar too.
+const libraryShelfAtom = atom(null);
+const defaultCategoryAtom = focusAtom(settingsAtom, optic => optic.prop("default_category"));
+/** The shelf Library shows right now: the chosen one, else the landing setting. */
+const activeShelfAtom = atom(get => get(libraryShelfAtom) ?? (get(libraryLandingAtom) === "continue" ? "continue" : get(defaultCategoryAtom)));
 
 const initializeLibraryAtom = atom(null, async (get, set) => {
   const fileExists = await exists("library.json", {
@@ -43,4 +49,4 @@ const saveLibraryAtom = atom(null, async (get, set) => {
   });
 })
 
-export {libraryAtom, mangaListAtom,initializeLibraryAtom,loadLibraryAtom, saveLibraryAtom};
+export {libraryAtom, mangaListAtom, libraryShelfAtom, activeShelfAtom, initializeLibraryAtom,loadLibraryAtom, saveLibraryAtom};

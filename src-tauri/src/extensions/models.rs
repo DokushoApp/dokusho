@@ -1,48 +1,35 @@
 // src-tauri/src/extensions/models.rs
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Serialize, Deserialize, Clone)]
-pub struct Extension {
+/// One source as listed in a repo's index.json and stored as manifest.json once installed.
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
+pub struct Manifest {
     pub id: String,
     pub name: String,
     pub version: String,
-    pub author: String,
-    pub description: String,
+    #[serde(default)]
+    pub lang: String,
     #[serde(default)]
     pub nsfw: bool,
     #[serde(default)]
-    pub source_type: String,
-    #[serde(default)]
-    pub source_path: String,
-    pub api: ExtensionApi,
+    pub description: String,
     #[serde(default)]
     pub icon: Option<String>,
+    /// Path of the plugin script, relative to index.json.
+    pub file: String,
+    /// Hosts the plugin may contact (subdomains included). Requests anywhere else are refused.
+    pub domains: Vec<String>,
+    /// Sent as Referer when loading this source's images.
     #[serde(default)]
-    pub added_at: String,
+    pub referer: Option<String>,
+    /// URL of the index.json this was installed from. Set by the app, not the repo.
+    #[serde(default)]
+    pub repo: Option<String>,
 }
 
+/// A repo's index.json.
 #[derive(Debug, Serialize, Deserialize, Clone)]
-pub struct ExtensionApi {
-    pub search: ApiEndpoint,
-    pub manga_details: ApiEndpoint,
-    pub chapter_list: ApiEndpoint,
-    pub page_list: ApiEndpoint,
-    pub cover_art: ApiEndpoint,
-}
-
-#[derive(Debug, Serialize, Deserialize, Clone)]
-pub struct ApiEndpoint {
-    pub url: String,
-    pub method: String,
-    pub response_type: String,
-    #[serde(default)]
-    pub headers: Option<serde_json::Value>,
-    #[serde(default)]
-    pub params: Option<serde_json::Value>,
-}
-
-#[derive(Debug, Serialize, Deserialize, Default)]
-pub struct ExtensionCollection {
-    pub extensions: Vec<Extension>,
-    pub last_updated: String,
+pub struct RepoIndex {
+    pub name: String,
+    pub sources: Vec<Manifest>,
 }

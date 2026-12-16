@@ -2,6 +2,7 @@ import { atom } from 'jotai';
 import {BaseDirectory} from "@tauri-apps/api/path";
 import {exists, readTextFile, writeTextFile} from "@tauri-apps/plugin-fs";
 import {focusAtom} from "jotai-optics";
+import {DEFAULT_REPO} from "@/lib/sources";
 
 
 // Default settings values
@@ -11,6 +12,7 @@ export const defaultSettings = {
   default_category: "HjFCo9Zlih",
   selected_category_tab: "reading",
   manga_card_size: "default",
+  library_landing: "shelf", // "shelf" | "continue"
   categories:[
     {id: "HjFCo9Zlih", name: "Picked Up"},
     {id: "M6wEcKUjJO", name: "Reading"},
@@ -21,7 +23,8 @@ export const defaultSettings = {
   reading_mode:"left-to-right",
   reading_page_layout:"one-page",
   reader_zoom:1.0,
-  extension_repos: [],
+  reader_fit:"height", // "height" = whole page in view | "width" = page fills the width
+  extension_repos: [DEFAULT_REPO],
   show_nsfw: false,
 };
 
@@ -32,6 +35,9 @@ export const categoriesAtom = focusAtom(settingsAtom, optic => optic.prop("categ
 export const readingModeAtom = focusAtom(settingsAtom, optic => optic.prop("reading_mode"));
 export const readerPageLayoutAtom = focusAtom(settingsAtom, optic => optic.prop("reading_page_layout"));
 export const readerZoomAtom = focusAtom(settingsAtom, optic => optic.prop("reader_zoom"));
+export const readerFitAtom = focusAtom(settingsAtom, optic => optic.prop("reader_fit"));
+export const libraryLandingAtom = focusAtom(settingsAtom, optic => optic.prop("library_landing"));
+export const extensionReposAtom = focusAtom(settingsAtom, optic => optic.prop("extension_repos"));
 
 
 
@@ -57,11 +63,6 @@ export const initializeSettingsAtom = atom(null, async(get, set)=>{
       ...defaultSettings,
       ...settings,
     };
-
-    // If extension_repos doesn't exist, add it
-    if (!settings.extension_repos) {
-      updatedSettings.extension_repos = [];
-    }
 
     set(settingsAtom, updatedSettings);
   }

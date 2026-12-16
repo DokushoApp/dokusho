@@ -1,192 +1,145 @@
-import React, {useState} from "react";
-import {Origami, Plus, FolderUp, Archive, X} from "lucide-react";
+import React, {useEffect, useMemo, useRef} from "react";
+import {useNavigate} from "react-router";
+import {Archive, FolderOpen, Plus, Search} from "lucide-react";
 import {open} from '@tauri-apps/plugin-dialog';
 import {invoke} from '@tauri-apps/api/core';
-import {useAtom} from "jotai";
+import {atom, useAtom, useAtomValue} from "jotai";
 import {focusAtom} from "jotai-optics";
 
-import {settingsAtom, saveSettingsAtom} from "@/store/settings";
-import {libraryAtom, loadLibraryAtom} from "@/store/library.js";
-
+import {categoriesAtom, settingsAtom} from "@/store/settings";
+import {activeShelfAtom, libraryAtom, libraryShelfAtom, loadLibraryAtom} from "@/store/library.js";
 import {Button} from "@/components/ui/button";
-import {
-  Tooltip,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import DraggableMenuBar from "@/components/library/DraggableMenuBar";
+import {Input} from "@/components/ui/input";
+import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger} from "@/components/ui/dropdown-menu";
 import MangaCard from "@/components/base/MangaCard.jsx";
+import ScreenHeader, {gridClass, Screen} from "@/components/base/ScreenHeader.jsx";
+import UnderlineTabs from "@/components/base/UnderlineTabs.jsx";
 
-const categoriesAtom = focusAtom(settingsAtom, optic => optic.prop("categories"));
 const defaultCategoryAtom = focusAtom(settingsAtom, optic => optic.prop("default_category"));
 const mangaAtom = focusAtom(libraryAtom, optic => optic.prop("manga"));
+const CONTINUE = "continue";
+const queryAtom = atom(""); // survives leaving the screen, so Back finds the same search
 
 function Library() {
-  const [mangaList, setMangaList] = useAtom(mangaAtom);
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-
-  const [categories, setCategories] = useAtom(categoriesAtom);
-  const [defaultCategory] = useAtom(defaultCategoryAtom);
-  const [, saveSettings] = useAtom(saveSettingsAtom);
+  const navigate = useNavigate();
+  const mangaList = useAtomValue(mangaAtom);
+  const categories = useAtomValue(categoriesAtom);
+  const defaultCategory = useAtomValue(defaultCategoryAtom);
   const [, loadLibrary] = useAtom(loadLibraryAtom);
+  const [, setTab] = useAtom(libraryShelfAtom);
+  const activeTab = useAtomValue(activeShelfAtom);
+  const [query, setQuery] = useAtom(queryAtom);
+  const searchRef = useRef(null);
 
-  const [selectedCategory, setSelectedCategory] = useState(defaultCategory);
+  const importCategory = activeTab === CONTINUE ? defaultCategory : activeTab;
 
-  const handleAddMangaFolder = async () => {
-    try {
-      setIsMenuOpen(false); // Close the menu
-
-      const selected = await open({
-        directory: true,
-        multiple: false,
-        title: 'Select Manga Folder'
-      });
-
-      if (selected) {
-        const folderPath = selected.toString();
-        const folderName = folderPath.split('/').pop().split('\\').pop();
-
-        const mangaInput = {
-          title: folderName,
-          path: folderPath,
-          category: selectedCategory,
-        };
-
-        await invoke("import_manga_folder", {mangaInput})
-        await loadLibrary();
+  // ⌘K / Ctrl+K jumps to search
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        searchRef.current?.focus();
       }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const inProgress = useMemo(
+    () => mangaList.filter(m => m.last_read).sort((a, b) => b.last_read.at.localeCompare(a.last_read.at)),
+    [mangaList]
+  );
+
+  const tabs = [
+    {id: CONTINUE, label: "Continue", count: inProgress.length},
+    ...categories.map(c => ({id: c.id, label: c.name, count: mangaList.filter(m => m.category === c.id).length})),
+  ];
+
+  const shown = (activeTab === CONTINUE ? inProgress : mangaList.filter(m => m.category === activeTab))
+    .filter(m => !query || m.title.toLowerCase().includes(query.toLowerCase()));
+
+  const importManga = async (kind) => {
+    try {
+      const selected = await open(kind === "cbz"
+        ? {multiple: false, title: "Import a CBZ file", filters: [{name: "Comic Book Archive", extensions: ["cbz"]}]}
+        : {directory: true, multiple: false, title: "Import a manga folder"});
+      if (!selected) return;
+      const path = selected.toString();
+      const name = path.split(/[\\/]/).pop();
+      const mangaInput = {title: kind === "cbz" ? name.replace(/\.cbz$/i, "") : name, path, category: importCategory};
+      await invoke(kind === "cbz" ? "import_manga_cbz" : "import_manga_folder", {mangaInput});
+      await loadLibrary();
     } catch (err) {
-      console.error('Error adding manga folder:', err);
+      console.error("Import failed:", err);
     }
   };
-
-  const handleAddMangaCBZ = async () => {
-    try {
-      setIsMenuOpen(false); // Close the menu
-
-      const selected = await open({
-        multiple: false,
-        filters: [{
-          name: 'Comic Book Archive',
-          extensions: ['cbz']
-        }],
-        title: 'Select Manga CBZ File'
-      });
-
-      if (selected) {
-        const filePath = selected.toString();
-        const fileName = filePath.split('/').pop().split('\\').pop();
-        const title = fileName.replace(/\.cbz$/i, '');
-
-        const mangaInput = {
-          title: title,
-          path: filePath,
-          category: selectedCategory,
-        };
-
-        await invoke("import_manga_cbz", {mangaInput})
-        await loadLibrary();
-
-      }
-    } catch (err) {
-      console.error('Error adding manga CBZ:', err);
-    }
-  };
-
-  const toggleMenu = () => {
-    setIsMenuOpen(!isMenuOpen);
-  };
-
-  const handleCategorySelect = (categoryId) => {
-    setSelectedCategory(categoryId);
-  };
-
-  const handleCategoriesReordered = (newCategories) => {
-    setCategories(newCategories);
-    setTimeout(() => saveSettings(), 0);
-  };
-
-  const filteredManga = selectedCategory === "all" && mangaList.length !== 0
-    ? mangaList
-    : mangaList.filter(manga => manga.category === selectedCategory);
 
   return (
-    <div className="flex flex-1 flex-col w-full">
-      <DraggableMenuBar
-        menuItems={categories}
-        initialItem={selectedCategory}
-        onItemSelect={handleCategorySelect}
-        onItemsReordered={handleCategoriesReordered}
-        allowAddItem={true}
-        addItemTitle="Add New Category"
-        addItemPlaceholder="Enter category name"
-      />
-      <div className={"flex-1 overflow-y-auto no-scrollbar p-4"}>
-        {filteredManga.length > 0 ? (
-          <div className="flex flex-wrap gap-3">
-            {filteredManga.map((manga) => (
-              <MangaCard
-                key={manga.id}
-                manga={manga}
-                isLibrary={true}
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="flex h-full w-full flex-1 flex-col justify-center m-auto gap-2 p-2 md:p-10">
-            <div className="flex flex-col items-center">
-              <Origami size={200} strokeWidth={0.25} className="mb-6"/>
-              <h1 className="mb-6 text-xl">Your library is empty</h1>
-            </div>
-          </div>
-        )}
-      </div>
-
-      <TooltipProvider>
-        <div className="fixed bottom-6 right-6 flex flex-col-reverse items-center gap-4 z-50">
-          <Button
-            onClick={toggleMenu}
-            size="icon"
-            variant="outline"
-            className="rounded-full h-14 w-14 shadow-lg transition-all duration-300"
-          >
-            {isMenuOpen ? (
-              <X className="h-6 w-6 transition-transform duration-300"/>
-            ) : (
-              <Plus className="h-6 w-6 transition-transform duration-300"/>
-            )}
-          </Button>
-
-          <div
-            className={`flex flex-col gap-3 items-center ${isMenuOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'} transition-all duration-300`}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  onClick={handleAddMangaFolder}
-                  size="icon"
-                  variant="outline"
-                  className={`rounded-full h-12 w-12 shadow-md ${isMenuOpen ? 'transform translate-y-0' : 'transform translate-y-10'} transition-all duration-300`}
-                >
-                  <FolderUp className="h-5 w-5"/>
-                </Button>
-              </TooltipTrigger>
-            </Tooltip>
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  onClick={handleAddMangaCBZ}
-                  size="icon"
-                  variant="outline"
-                  className={`rounded-full h-12 w-12 shadow-md ${isMenuOpen ? 'transform translate-y-0' : 'transform translate-y-10'} transition-all duration-300 delay-75`}
-                >
-                  <Archive className="h-5 w-5"/>
-                </Button>
-              </TooltipTrigger>
-            </Tooltip>
-          </div>
+    <Screen>
+      <ScreenHeader
+        title="Library"
+        meta={`${mangaList.length} series${inProgress.length ? ` · ${inProgress.length} in progress` : ""}`}
+      >
+        <div className="relative w-56 max-sm:w-40">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-dim"/>
+          <Input
+            ref={searchRef}
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+            placeholder="Search library"
+            aria-label="Search library"
+            className="pr-12 pl-9"
+          />
+          <kbd className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 rounded border px-1.5 py-0.5 text-[11px] text-dim max-sm:hidden">⌘K</kbd>
         </div>
-      </TooltipProvider>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline"><Plus/>Import</Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-48">
+            <DropdownMenuItem onClick={() => importManga("folder")}><FolderOpen/>Folder of images</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => importManga("cbz")}><Archive/>CBZ file</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </ScreenHeader>
+
+      <UnderlineTabs label="Shelves" items={tabs} value={activeTab} onChange={setTab}/>
+
+      {shown.length > 0 ? (
+        <div className={gridClass}>
+          {shown.map(manga => <MangaCard key={`${manga.source_id}:${manga.id}`} manga={manga} isLibrary/>)}
+        </div>
+      ) : (
+        <EmptyShelf
+          query={query}
+          libraryEmpty={mangaList.length === 0}
+          continueTab={activeTab === CONTINUE}
+          onBrowse={() => navigate("/browse")}
+          onImport={() => importManga("folder")}
+        />
+      )}
+    </Screen>
+  );
+}
+
+function EmptyShelf({query, libraryEmpty, continueTab, onBrowse, onImport}) {
+  const [title, body] = query
+    ? [`Nothing matches “${query}”`, "Try another title, or check the other shelves."]
+    : libraryEmpty
+      ? ["Your library is empty", "Find series in your sources, or import a folder or CBZ file from your computer."]
+      : continueTab
+        ? ["Nothing in progress", "Series you start reading show up here, most recent first."]
+        : ["This shelf is empty", "Right-click any cover to move it here."];
+  return (
+    <div className="flex flex-col items-start gap-3 py-16">
+      <h2 className="text-xl font-bold">{title}</h2>
+      <p className="max-w-md text-sm text-muted-foreground">{body}</p>
+      {libraryEmpty && !query && (
+        <div className="mt-2 flex gap-2">
+          <Button onClick={onBrowse}>Browse sources</Button>
+          <Button variant="outline" onClick={onImport}>Import a folder</Button>
+        </div>
+      )}
     </div>
   );
 }

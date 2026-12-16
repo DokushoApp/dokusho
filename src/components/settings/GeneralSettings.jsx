@@ -1,99 +1,40 @@
 import React from "react";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {Label} from "@/components/ui/label";
-import {useAtom, useAtomValue} from "jotai";
+import {useAtom} from "jotai";
 import {focusAtom} from "jotai-optics";
-import {settingsAtom, saveSettingsAtom} from "@/store/settings";
+import {libraryLandingAtom, saveSettingsAtom, settingsAtom} from "@/store/settings";
+import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
+import SettingRow, {SettingsSection} from "@/components/settings/SettingRow.jsx";
 
-const defaultCategoryTabAtom = focusAtom(settingsAtom, optic => optic.prop("default_category_tab"));
-const mangaCardSizeAtom = focusAtom(settingsAtom, optic => optic.prop("manga_card_size"));
-const categoriesAtom = focusAtom(settingsAtom, optic => optic.prop("categories"));
-const themeAtom = focusAtom(settingsAtom, optic => optic.prop("theme"))
+const themeAtom = focusAtom(settingsAtom, optic => optic.prop("theme"));
 
 const GeneralSettings = () => {
-  const [defaultCategoryTab, setDefaultCategoryTab] = useAtom(defaultCategoryTabAtom);
-  const [mangaCardSize, setMangaCardSize] = useAtom(mangaCardSizeAtom);
-  const categories = useAtomValue(categoriesAtom);
   const [theme, setTheme] = useAtom(themeAtom);
+  const [landing, setLanding] = useAtom(libraryLandingAtom);
   const [, saveSettings] = useAtom(saveSettingsAtom);
-
-  const handleValueChange = (setter, value) => {
-    setter(value);
-    setTimeout(() => saveSettings(), 0);
-  };
+  const save = (setter) => (value) => { setter(value); setTimeout(() => saveSettings(), 0); };
 
   return (
-    <div className="space-y-6">
-      <p className="text-muted-foreground text-left mb-4">
-        Configure the appearance and behavior of the app
-      </p>
-
-      <div className="flex items-center">
-        <Label htmlFor="theme" className="w-48">Theme</Label>
-        <div className="w-64">
-          <Select
-            value={theme}
-            onValueChange={(value) => handleValueChange(setTheme, value)}
-          >
-            <SelectTrigger id="theme">
-              <SelectValue placeholder="Select theme"/>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="light">Light</SelectItem>
-              <SelectItem value="dark">Dark</SelectItem>
-              <SelectItem value="system">System</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-
-      <div className="flex items-center">
-        <Label htmlFor="defaultCategoryTab" className="w-48">Default Category Tab</Label>
-        <div className="w-64">
-          <Select
-            value={defaultCategoryTab}
-            onValueChange={(value) => handleValueChange(setDefaultCategoryTab, value)}
-          >
-            <SelectTrigger id="defaultCategoryTab">
-              <SelectValue placeholder="Select default category tab"/>
-            </SelectTrigger>
-            <SelectContent>
-              {categories.map((category) => (
-                <SelectItem key={category.id} value={category.id}>
-                  {category.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-
-      <div className="flex items-center">
-        <Label htmlFor="cardSize" className="w-48">Manga Card Size</Label>
-        <div className="flex items-center gap-4">
-          <Select
-            value={mangaCardSize}
-            onValueChange={(value) => handleValueChange(setMangaCardSize, value)}
-            className="w-64"
-          >
-            <SelectTrigger id="cardSize">
-              <SelectValue placeholder="Select card size"/>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="small">Small</SelectItem>
-              <SelectItem value="medium">Medium</SelectItem>
-              <SelectItem value="large">Large</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-    </div>
+    <SettingsSection>
+      <SettingRow label="Theme" description="Follow your system, or keep Dokusho light or dark." htmlFor="theme">
+        <Select value={theme} onValueChange={save(setTheme)}>
+          <SelectTrigger id="theme" className="w-44"><SelectValue/></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="system">System</SelectItem>
+            <SelectItem value="dark">Dark</SelectItem>
+            <SelectItem value="light">Light</SelectItem>
+          </SelectContent>
+        </Select>
+      </SettingRow>
+      <SettingRow label="Library opens on" description="Your default shelf, or the series you're in the middle of." htmlFor="landing">
+        <Select value={landing} onValueChange={save(setLanding)}>
+          <SelectTrigger id="landing" className="w-44"><SelectValue/></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="shelf">Default shelf</SelectItem>
+            <SelectItem value="continue">Continue reading</SelectItem>
+          </SelectContent>
+        </Select>
+      </SettingRow>
+    </SettingsSection>
   );
 };
 

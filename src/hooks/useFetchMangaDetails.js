@@ -1,51 +1,34 @@
 import {useEffect, useState} from 'react';
-import {useAtomValue} from "jotai";
-import {extensionsAtom, selectedExtensionAtom} from '@/store/extensions';
-import axios from "axios";
+import {callSource} from '@/lib/sources';
+
+// Last details per series, so a revisit renders at once (and Back restores scroll); refreshed on every visit.
+// shortcut: grows for the whole session, cap it if memory ever shows up.
+const cache = new Map();
 
 const useFetchMangaDetails = (manga) => {
-  const [loading, setLoading] = useState(true);
+  const key = `${manga?.source_id}:${manga?.id}`;
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [data, setData] = useState({});
-
-  const extensions = useAtomValue(extensionsAtom);
+  const [data, setData] = useState(() => cache.get(key) || {});
 
   useEffect(() => {
-    const fetchMangaDetails = async () => {
-      setLoading(true);
-      try {
-        const extension = extensions.filter(ext => ext.id === manga.source_id)[0]
-        if (extension) {
-          const api = {...extension.api.manga_details};
-          api.url = api.url.replace('{id}', manga.id);
+    if (!manga?.source_id || manga.source_id === 'local') return;
+    let cancelled = false;
+    setData(cache.get(key) || {});
+    setLoading(!cache.has(key));
+    setError(null);
+    callSource(manga.source_id, 'getDetails', manga.id)
+      .then(res => {
+        if (cancelled) return;
+        cache.set(key, res || {});
+        setData(res || {});
+      })
+      .catch(err => !cancelled && setError(String(err)))
+      .finally(() => !cancelled && setLoading(false));
+    return () => { cancelled = true; };
+  }, [key]);
 
-          // Make request
-          const {data: response} = await axios({...api});
-          if (response.result === "ok") {
-            const result = {}
-            result.id = response.data.id;
-            result.title = response.data.attributes.title.en;
-            result.description = response.data.attributes.description.en;
-            result.status = response.data.attributes.status;
-            result.published_on = response.data.attributes.year;
-            result.tags = response.data.attributes.tags.filter(tag => tag.attributes.group === "theme" || tag.attributes.group === "genre").map(tag => tag.attributes.name.en);
-            result.authors = response.data.relationships.filter(relation => relation.type === "author").map(relation => relation.attributes.name);
-            result.artists = response.data.relationships.filter(relation => relation.type === "artist").map(relation => relation.attributes.name);
-            result.source = extension.id;
-            setData(result);
-          }
-        }
-      } catch (error) {
-        setError(error);
-        console.log(error);
-      } finally {
-        setLoading(false);
-      }
-    }
+  return {data, loading, error};
+};
 
-    fetchMangaDetails()
-  }, [extensions, manga])
-
-  return {data, loading, error}
-}
 export default useFetchMangaDetails;

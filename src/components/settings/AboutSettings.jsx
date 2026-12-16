@@ -1,55 +1,35 @@
-import React from "react";
-import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
-import { useAtom } from "jotai";
-import { resetSettingsAtom } from "@/store/settings";
+import React, {useEffect, useState} from "react";
+import {getVersion} from "@tauri-apps/api/app";
+import {openUrl} from "@tauri-apps/plugin-opener";
+import {Mark} from "@/components/base/AppSidebar.jsx";
+import SettingRow, {SettingsSection} from "@/components/settings/SettingRow.jsx";
+
+const LINKS = [
+  {label: "Source code", url: "https://github.com/uday-samsani/dokusho"},
+  {label: "Website", url: "https://dokusho.app"},
+];
 
 const AboutSettings = () => {
-  const [, resetSettings] = useAtom(resetSettingsAtom);
+  const [version, setVersion] = useState("");
+  useEffect(() => { getVersion().then(setVersion).catch(() => {}); }, []);
 
   return (
-    <div className="space-y-4">
-      <p className="text-muted-foreground text-left mb-4">
-        Information about the application
-      </p>
-
-      <div className="flex items-center">
-        <Label className="w-48">Version</Label>
+    <SettingsSection>
+      <div className="flex items-center gap-4 border-b py-5">
+        <Mark className="size-11"/>
         <div>
-          <p className="text-sm">1.0.0 Beta</p>
+          <p className="text-xl font-black tracking-tight">Dokusho <span className="font-medium text-dim">読書</span></p>
+          <p className="text-meta text-muted-foreground">A manga reader for your desktop{version && ` · version ${version}`}</p>
         </div>
       </div>
-
-      <div className="flex items-center">
-        <Label className="w-48">Last Updated</Label>
-        <div>
-          <p className="text-sm">April 8, 2025</p>
-        </div>
-      </div>
-
-      <div className="flex items-center">
-        <Label className="w-48">GitHub</Label>
-        <div>
-          <a href="https://github.com/uday-samsani/dokusho"
-             className="text-sm text-blue-500 hover:underline">github.com/uday-samsani/dokusho</a>
-        </div>
-      </div>
-
-      <div className="flex items-center">
-        <Label className="w-48">Website</Label>
-        <div>
-          <a href="https://dokusho.app" className="text-sm text-blue-500 hover:underline">dokusho.app</a>
-        </div>
-      </div>
-
-      <div className="mt-8 border-t pt-6">
-        <div className="flex items-center justify-between">
-          <Button variant="outline" onClick={() => resetSettings()}>
-            Reset All Settings
-          </Button>
-        </div>
-      </div>
-    </div>
+      {LINKS.map(link => (
+        <SettingRow key={link.url} label={link.label}>
+          <button type="button" onClick={() => openUrl(link.url)} className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+            {link.url.replace("https://", "")}
+          </button>
+        </SettingRow>
+      ))}
+    </SettingsSection>
   );
 };
 

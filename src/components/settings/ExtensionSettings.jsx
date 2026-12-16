@@ -1,365 +1,161 @@
-import React, { useState, useEffect } from "react";
-import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger
-} from "@/components/ui/tabs";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { useAtom } from "jotai";
-import { focusAtom } from "jotai-optics";
-import { settingsAtom, saveSettingsAtom } from "@/store/settings";
-import { invoke } from "@tauri-apps/api/core";
-import { open } from "@tauri-apps/plugin-dialog";
-import { nanoid } from 'nanoid';
-import { Plus, ExternalLink, Trash2, RefreshCw, Link2, FileText, Download } from "lucide-react";
+import React, {useCallback, useEffect, useMemo, useState} from "react";
+import {useAtom} from "jotai";
+import {invoke} from "@tauri-apps/api/core";
+import {Plus, RefreshCw, Trash2} from "lucide-react";
 
-const showNsfwAtom = focusAtom(settingsAtom, optic => optic.prop("show_nsfw"));
+import {Switch} from "@/components/ui/switch";
+import {Button} from "@/components/ui/button";
+import {Input} from "@/components/ui/input";
+import UnderlineTabs from "@/components/base/UnderlineTabs.jsx";
+import SettingRow, {SettingsSection} from "@/components/settings/SettingRow.jsx";
+import {extensionReposAtom, saveSettingsAtom, showNsfwAtom} from "@/store/settings";
+import {loadExtensionsAtom} from "@/store/extensions";
 
 const ExtensionSettings = () => {
-  const [isAddExtensionOpen, setIsAddExtensionOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState("file");
-  const [extensionUrl, setExtensionUrl] = useState("");
-  const [error, setError] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [extensions, setExtensions] = useState([]);
-
-  const [showNSFW, setShowNSFW] = useAtom(showNsfwAtom);
+  const [repos, setRepos] = useAtom(extensionReposAtom);
+  const [showNsfw, setShowNsfw] = useAtom(showNsfwAtom);
   const [, saveSettings] = useAtom(saveSettingsAtom);
+  const [installed, reloadInstalled] = useAtom(loadExtensionsAtom);
 
-  useEffect(() => {
-    loadExtensions();
-  }, []);
+  const [available, setAvailable] = useState([]); // repo entries, each with .repo
+  const [repoErrors, setRepoErrors] = useState([]);
+  const [loadingRepos, setLoadingRepos] = useState(false);
+  const [busy, setBusy] = useState(null); // id being installed/removed
+  const [error, setError] = useState(null);
+  const [newRepo, setNewRepo] = useState("");
+  const [tab, setTab] = useState(null);
 
-  const handleValueChange = (setter, value) => {
+  const save = (setter, value) => {
     setter(value);
     setTimeout(() => saveSettings(), 0);
   };
 
-  const loadExtensions = async () => {
+  const refreshRepos = useCallback(async () => {
+    setLoadingRepos(true);
+    const results = await Promise.allSettled(repos.map(url => invoke("fetch_repo", {url})));
+    setAvailable(results.flatMap((r, i) =>
+      r.status === "fulfilled" ? r.value.sources.map(s => ({...s, repo: repos[i]})) : []));
+    setRepoErrors(results.flatMap((r, i) => r.status === "rejected" ? [`${repos[i]}: ${r.reason}`] : []));
+    setLoadingRepos(false);
+  }, [repos]);
+
+  useEffect(() => {
+    reloadInstalled();
+    refreshRepos();
+  }, [refreshRepos, reloadInstalled]);
+
+  const installedById = useMemo(() => Object.fromEntries(installed.map(e => [e.id, e])), [installed]);
+  // shortcut: any version difference counts as an update; compare semver if repos ever ship older versions.
+  const updates = available.filter(s => installedById[s.id] && installedById[s.id].version !== s.version);
+  const visible = available.filter(s => showNsfw || !s.nsfw);
+
+  const run = async (id, action) => {
+    setBusy(id);
+    setError(null);
     try {
-      setLoading(true);
-      const result = await invoke("get_all_extensions");
-      setExtensions(result.extensions || []);
+      await action();
+      await reloadInstalled();
     } catch (err) {
-      console.error("Failed to load extensions:", err);
-      setError("Failed to load extensions: " + err);
+      setError(String(err));
     } finally {
-      setLoading(false);
+      setBusy(null);
     }
   };
+  const install = (s) => run(s.id, () => invoke("install_extension", {repoUrl: s.repo, id: s.id}));
+  const remove = (id) => run(id, () => invoke("remove_extension", {extensionId: id}));
 
-  const handleFileUpload = async () => {
-    try {
-      setError(null);
-      setLoading(true);
-
-      const selected = await open({
-        multiple: false,
-        filters: [{
-          name: 'JSON',
-          extensions: ['json']
-        }],
-        title: 'Select Extension File'
-      });
-
-      if (selected) {
-        const filePath = selected.toString();
-
-        try {
-          const extension = await invoke("validate_extension_file", { path: filePath });
-
-          extension.source_type = 'file';
-          extension.source_path = filePath;
-          extension.added_at = new Date().toISOString();
-
-          await invoke("add_extension", { extension });
-
-          await loadExtensions();
-
-          setIsAddExtensionOpen(false);
-          setExtensionUrl("");
-        } catch (validationErr) {
-          setError(`Invalid extension file: ${validationErr}`);
-        }
-      }
-    } catch (err) {
-      console.error("Failed to add extension file:", err);
-      setError(`Failed to add extension file: ${err}`);
-    } finally {
-      setLoading(false);
-    }
+  const addRepo = () => {
+    const url = newRepo.trim();
+    if (!/^https?:\/\/.+/.test(url) || repos.includes(url)) return;
+    save(setRepos, [...repos, url]);
+    setNewRepo("");
   };
 
-  const handleUrlAdd = async () => {
-    try {
-      setError(null);
-      setLoading(true);
+  const activeTab = tab ?? (installed.length ? "installed" : "available");
+  const list = {installed, available: visible, updates}[activeTab];
+  const emptyText = {
+    installed: "No sources installed yet. Pick one from Available.",
+    available: loadingRepos ? "Loading repos…" : "No sources in your repos.",
+    updates: "Everything is up to date.",
+  }[activeTab];
 
-      if (!extensionUrl) {
-        setError("Please enter an extension URL");
-        setLoading(false);
-        return;
-      }
-
-      if (!extensionUrl.startsWith('http://') && !extensionUrl.startsWith('https://')) {
-        setError("URL must start with http:// or https://");
-        setLoading(false);
-        return;
-      }
-      try {
-        const extension = await invoke("validate_extension_url", { url: extensionUrl });
-
-        extension.source_type = 'url';
-        extension.source_path = extensionUrl;
-        extension.added_at = new Date().toISOString();
-
-        await invoke("add_extension", { extension });
-
-        await loadExtensions();
-
-        setIsAddExtensionOpen(false);
-        setExtensionUrl("");
-      } catch (validationErr) {
-        setError(`Invalid extension URL: ${validationErr}`);
-      }
-    } catch (err) {
-      console.error("Failed to add extension URL:", err);
-      setError(`Failed to add extension URL: ${err}`);
-    } finally {
-      setLoading(false);
+  const action = (s) => {
+    const mine = installedById[s.id];
+    const update = updates.find(u => u.id === s.id);
+    if (activeTab !== "available" || mine) {
+      return (
+        <div className="flex gap-2">
+          {update && <Button size="sm" onClick={() => install(update)} disabled={busy === s.id}>Update to {update.version}</Button>}
+          {activeTab === "available"
+            ? !update && <span className="text-meta text-dim">Installed</span>
+            : <Button size="sm" variant="ghost" onClick={() => remove(s.id)} disabled={busy === s.id} aria-label={`Uninstall ${s.name}`}><Trash2/></Button>}
+        </div>
+      );
     }
-  };
-
-  const handleDeleteExtension = async (extensionId) => {
-    try {
-      setLoading(true);
-      await invoke("remove_extension", { extensionId });
-      await loadExtensions();
-    } catch (err) {
-      console.error("Failed to delete extension:", err);
-      setError(`Failed to delete extension: ${err}`);
-    } finally {
-      setLoading(false);
-    }
+    return <Button size="sm" variant="outline" onClick={() => install(s)} disabled={busy === s.id}>{busy === s.id ? "Installing…" : "Install"}</Button>;
   };
 
   return (
-    <div className="space-y-6">
-      <p className="text-muted-foreground text-left mb-4">
-        Add and manage extensions for your manga reader
-      </p>
+    <SettingsSection>
+      {error && <p className="mb-4 rounded-lg border border-destructive/40 px-3 py-2 text-sm text-destructive">{error}</p>}
 
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <Label className="text-base">Extensions</Label>
-          <Dialog open={isAddExtensionOpen} onOpenChange={setIsAddExtensionOpen}>
-            <DialogTrigger asChild>
-              <Button size="sm" className="gap-1">
-                <Plus className="h-4 w-4" />
-                <span>Add Extension</span>
-              </Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Add Extension</DialogTitle>
-                <DialogDescription>
-                  Add an extension by file or URL to access more manga sources.
-                </DialogDescription>
-              </DialogHeader>
-
-              <Tabs defaultValue={activeTab} onValueChange={setActiveTab} className="mt-4">
-                <TabsList className="grid grid-cols-2">
-                  <TabsTrigger value="file" className="flex items-center gap-1">
-                    <FileText className="h-4 w-4" />
-                    <span>Local File</span>
-                  </TabsTrigger>
-                  <TabsTrigger value="url" className="flex items-center gap-1">
-                    <Link2 className="h-4 w-4" />
-                    <span>URL</span>
-                  </TabsTrigger>
-                </TabsList>
-
-                <TabsContent value="file" className="space-y-4 mt-4">
-                  <Button
-                    onClick={handleFileUpload}
-                    className="w-full"
-                    disabled={loading}
-                  >
-                    {loading ? (
-                      <>
-                        <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                        Loading...
-                      </>
-                    ) : (
-                      <>
-                        <FileText className="h-4 w-4 mr-2" />
-                        Select Extension File
-                      </>
-                    )}
-                  </Button>
-                </TabsContent>
-
-                <TabsContent value="url" className="space-y-4 mt-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="extensionUrl">Extension URL</Label>
-                    <Input
-                      id="extensionUrl"
-                      placeholder="https://example.com/extension.json"
-                      value={extensionUrl}
-                      onChange={(e) => setExtensionUrl(e.target.value)}
-                    />
-                  </div>
-
-                  <Button
-                    onClick={handleUrlAdd}
-                    className="w-full"
-                    disabled={loading || !extensionUrl}
-                  >
-                    {loading ? (
-                      <>
-                        <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                        Loading...
-                      </>
-                    ) : (
-                      <>
-                        <Link2 className="h-4 w-4 mr-2" />
-                        Add Extension URL
-                      </>
-                    )}
-                  </Button>
-                </TabsContent>
-              </Tabs>
-
-              {error && (
-                <Alert variant="destructive" className="mt-4">
-                  <AlertTitle>Error</AlertTitle>
-                  <AlertDescription>{error}</AlertDescription>
-                </Alert>
-              )}
-
-              <DialogFooter className="mt-4">
-                <Button variant="outline" onClick={() => setIsAddExtensionOpen(false)}>
-                  Cancel
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-        </div>
-
-        <div className="space-y-3 mt-2">
-          {loading && (
-            <div className="flex justify-center py-8">
-              <RefreshCw className="h-8 w-8 animate-spin text-primary" />
-            </div>
-          )}
-
-          {!loading && extensions.length > 0 ? (
-            extensions.map(extension => (
-              <Card key={extension.id} className="overflow-hidden">
-                <CardHeader className="pb-2">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <CardTitle className="text-base">
-                        {extension.name}
-                        {extension.nsfw && (
-                          <span className="text-xs bg-destructive text-destructive-foreground rounded-full px-2 py-0.5 ml-2">
-                            NSFW
-                          </span>
-                        )}
-                      </CardTitle>
-                      <CardDescription className="text-xs">
-                        v{extension.version} by {extension.author}
-                      </CardDescription>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      {extension.source_type === 'url' && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => window.open(extension.source_path, '_blank')}
-                        >
-                          <ExternalLink className="h-4 w-4" />
-                        </Button>
-                      )}
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="text-destructive hover:text-destructive"
-                        onClick={() => handleDeleteExtension(extension.id)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-                </CardHeader>
-                <CardContent className="py-0">
-                  <p className="text-sm text-muted-foreground mb-2">
-                    {extension.description}
-                  </p>
-                  <div className="text-xs text-muted-foreground">
-                    <div className="flex items-center gap-1">
-                      {extension.source_type === 'file' ? (
-                        <FileText className="h-3 w-3" />
-                      ) : (
-                        <Link2 className="h-3 w-3" />
-                      )}
-                      <span>Type: {extension.source_type === 'file' ? 'Local File' : 'URL'}</span>
-                    </div>
-                    <div className="mt-1">
-                      Added: {new Date(extension.added_at).toLocaleString()}
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))
-          ) : !loading && (
-            <div className="text-center py-6 border border-dashed rounded-lg">
-              <Download className="h-10 w-10 mx-auto text-muted-foreground mb-2" />
-              <p className="text-muted-foreground">No extensions added yet.</p>
-              <p className="text-sm text-muted-foreground mt-1">
-                Add extensions to access more manga sources.
-              </p>
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className="flex items-center pt-4 border-t">
-        <Label htmlFor="showNSFW" className="w-48">Show NSFW Content</Label>
-        <div>
-          <Switch
-            id="showNSFW"
-            checked={showNSFW}
-            onCheckedChange={(value) => handleValueChange(setShowNSFW, value)}
+      <div className="flex items-end gap-4">
+        <div className="min-w-0 flex-1">
+          <UnderlineTabs
+            label="Sources"
+            value={activeTab}
+            onChange={setTab}
+            items={[
+              {id: "installed", label: "Installed", count: installed.length},
+              {id: "available", label: "Available"},
+              {id: "updates", label: "Updates", count: updates.length || null},
+            ]}
           />
         </div>
+        <Button variant="ghost" size="icon" className="mb-1.5" onClick={refreshRepos} disabled={loadingRepos} aria-label="Refresh repos">
+          <RefreshCw className={loadingRepos ? "animate-spin" : ""}/>
+        </Button>
       </div>
 
-      <p className="text-xs text-muted-foreground mt-6">
-        Note: NSFW content will only be displayed if this option is enabled. Extensions can be used to add new manga sources to your reader.
-      </p>
-    </div>
+      {activeTab === "available" && repoErrors.map(e => <p key={e} className="pt-3 text-meta break-words text-destructive">{e}</p>)}
+      {list.length === 0 && <p className="py-8 text-sm text-muted-foreground">{emptyText}</p>}
+      {list.map(s => (
+        <div key={`${s.repo}:${s.id}`} className="flex items-center gap-3 border-b py-3.5">
+          {/* shortcut: repo icons are remote and blocked by CSP; letter tile until icons are bundled or proxied */}
+          <div aria-hidden className="grid size-9 shrink-0 place-items-center rounded-lg border bg-card text-sm font-black">{s.name[0]}</div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-baseline gap-2">
+              <span className="truncate text-sm font-bold">{s.name}</span>
+              <span className="text-xs tabular-nums text-dim">v{s.version}</span>
+              {s.lang && <span className="text-xs text-dim uppercase">{s.lang}</span>}
+              {s.nsfw && <span className="text-xs font-bold text-shu">18+</span>}
+            </div>
+            {s.description && <p className="truncate text-meta text-muted-foreground">{s.description}</p>}
+          </div>
+          {action(s)}
+        </div>
+      ))}
+
+      <h2 className="mt-10 text-xl font-bold">Repos</h2>
+      <p className="mt-1 mb-2 text-meta text-muted-foreground">Links to index.json files that list sources. Only add repos you trust: their sources run inside Dokusho.</p>
+      {repos.map(url => (
+        <div key={url} className="flex items-center gap-2 border-b py-2.5">
+          <span className="min-w-0 flex-1 truncate text-meta text-muted-foreground">{url}</span>
+          <Button size="icon" variant="ghost" onClick={() => save(setRepos, repos.filter(r => r !== url))} aria-label="Remove repo"><Trash2/></Button>
+        </div>
+      ))}
+      <div className="mt-3 flex gap-2">
+        <Input placeholder="https://…/index.json" value={newRepo} aria-label="Repo URL"
+               onChange={e => setNewRepo(e.target.value)} onKeyDown={e => e.key === "Enter" && addRepo()}/>
+        <Button variant="outline" onClick={addRepo}><Plus/>Add repo</Button>
+      </div>
+
+      <div className="mt-8">
+        <SettingRow label="Show 18+ sources" description="Lists adult sources in Available." htmlFor="show-nsfw">
+          <Switch id="show-nsfw" checked={showNsfw} onCheckedChange={v => save(setShowNsfw, v)}/>
+        </SettingRow>
+      </div>
+    </SettingsSection>
   );
 };
 

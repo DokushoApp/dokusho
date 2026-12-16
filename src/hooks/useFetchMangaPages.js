@@ -1,71 +1,41 @@
 import {useEffect, useState} from 'react';
-import {useAtomValue} from "jotai";
-import {extensionsAtom} from "@/store/extensions.js";
-import axios from "axios";
 import {readDir} from "@tauri-apps/plugin-fs";
+import {callSource, imageUrl} from '@/lib/sources';
 
+const IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp'];
+
+async function localPages(path) {
+  const entries = await readDir(path);
+  return entries
+    .filter(e => !e.isDirectory && IMAGE_EXTENSIONS.some(ext => e.name?.toLowerCase().endsWith(ext)))
+    .map(e => e.name)
+    .sort((a, b) => a.localeCompare(b, undefined, {numeric: true}))
+    .map(name => imageUrl('local', `${path}/${name}`));
+}
+
+/** `pages.pages` is a list of image URLs ready for <img src>. */
 const useFetchMangaPages = (manga, chapter) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [pages, setPages] = useState({});
-  const extensions = useAtomValue(extensionsAtom)
+  const [pages, setPages] = useState({pages: []});
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    const fetchMangaPages = async () => {
-      setLoading(true);
-      try {
-        if (manga.source_id === "local") {
-          const entries = await readDir(manga.path, {recursive: false});
-          // Filter for image files only
-          const imageExtensions = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp'];
-          const imageFiles = entries
-            .filter(entry => {
-              const lowerCaseName = entry.name?.toLowerCase() || '';
-              return entry.children === undefined &&
-                imageExtensions.some(ext => lowerCaseName.endsWith(ext));
-            })
-            .sort((a, b) => {
-              // Try to sort numerically by extracting numbers from filenames
-              const aMatch = a.name.match(/\d+/);
-              const bMatch = b.name.match(/\d+/);
+    if (!manga || !chapter) return;
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    const request = manga.source_id === 'local'
+      ? localPages(manga.path)
+      : callSource(manga.source_id, 'getPages', chapter.id).then(urls => urls.map(u => imageUrl(manga.source_id, u)));
+    request
+      .then(urls => !cancelled && setPages({pages: urls}))
+      .catch(err => !cancelled && setError(String(err)))
+      .finally(() => !cancelled && setLoading(false));
+    return () => { cancelled = true; };
+  }, [manga?.id, manga?.source_id, manga?.path, chapter?.id, attempt]);
 
-              if (aMatch && bMatch) {
-                return parseInt(aMatch[0]) - parseInt(bMatch[0]);
-              }
-
-              // Fallback to alphabetical sort
-              return a.name.localeCompare(b.name);
-            });
-
-          const result = {};
-          result.base_url = manga.path
-          result.pages = imageFiles.map(file => file.name);
-          setPages(result);
-        } else {
-          const extension = extensions.filter(ext => ext.id === manga.source_id)[0];
-          if (extension) {
-            const api = {...extension.api.page_list};
-            api.url = api.url.replace("{id}", chapter.id);
-
-            const {data: response} = await axios(api);
-            console.log(response);
-            const result = {};
-            result.base_url = response.baseUrl + "/data/" + response.chapter.hash;
-            result.pages = response.chapter.data;
-            setPages(result);
-          }
-        }
-      } catch (error) {
-        setError(error);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    fetchMangaPages();
-  }, [manga, chapter, extensions]);
-
-  return {pages, error, loading};
-}
+  return {pages, error, loading, retry: () => setAttempt(a => a + 1)};
+};
 
 export default useFetchMangaPages;

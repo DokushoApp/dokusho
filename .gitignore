@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+HANDOFF.md
+graphify-out/
+.impeccable/mocks/
+.impeccable/review/
+.claude/settings.local.json

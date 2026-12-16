@@ -1,0 +1,276 @@
+{
+ "schemaVersion": 2,
+ "generatedAt": "2026-12-16T17:49:28+00:00",
+ "title": "Design System: Dokusho",
+ "extensions": {
+  "colorMeta": {
+   "shu": {
+    "role": "primary",
+    "displayName": "Shu (icon orange)",
+    "canonical": "#D25837",
+    "light": "#BD4A2B",
+    "tonalRamp": [
+     "#3A1609",
+     "#5E2412",
+     "#86331C",
+     "#AE4227",
+     "#D25837",
+     "#E07C60",
+     "#EBA48F",
+     "#F6D3C7"
+    ]
+   },
+   "lacquer": {
+    "role": "neutral",
+    "displayName": "Lacquer",
+    "canonical": "#0E0C0B",
+    "tonalRamp": [
+     "#0E0C0B",
+     "#161311",
+     "#1A1715",
+     "#1F1B18",
+     "#2A2522",
+     "#342E2A"
+    ]
+   },
+   "bone": {
+    "role": "neutral",
+    "displayName": "Bone",
+    "canonical": "#EDE7DF",
+    "tonalRamp": [
+     "#EDE7DF",
+     "#A39B91",
+     "#857D75"
+    ]
+   },
+   "paper": {
+    "role": "neutral",
+    "displayName": "Paper (light)",
+    "canonical": "#F6F5F2",
+    "tonalRamp": [
+     "#FFFFFF",
+     "#F6F5F2",
+     "#ECE9E4",
+     "#E3DFD9",
+     "#D8D3CC"
+    ]
+   },
+   "destructive": {
+    "role": "semantic",
+    "displayName": "Destructive",
+    "canonical": "#E8553A",
+    "light": "#B8341D"
+   }
+  },
+  "typographyMeta": {
+   "display": {
+    "displayName": "Display",
+    "purpose": "The one heading per screen."
+   },
+   "title": {
+    "displayName": "Title",
+    "purpose": "Series title on the details page."
+   },
+   "label": {
+    "displayName": "Label",
+    "purpose": "Group labels in lists and the sidebar; never above a heading."
+   }
+  },
+  "shadows": [
+   {
+    "name": "cover",
+    "value": "0 0 0 1px color-mix(in srgb, var(--foreground) 6%, transparent), 0 14px 26px -16px rgba(0,0,0,.7)",
+    "purpose": "Covers only, in the room."
+   },
+   {
+    "name": "overlay",
+    "value": "shadcn shadow-md",
+    "purpose": "Menus, selects, popovers."
+   },
+   {
+    "name": "dialog",
+    "value": "shadcn shadow-lg + rgba(0,0,0,.5) scrim",
+    "purpose": "Dialogs."
+   }
+  ],
+  "motion": [
+   {
+    "name": "ease",
+    "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+    "purpose": "Exponential ease-out for everything that travels."
+   },
+   {
+    "name": "state",
+    "value": "150ms",
+    "purpose": "Colour/background changes on controls."
+   },
+   {
+    "name": "press",
+    "value": "scale 0.98",
+    "purpose": "Button active state."
+   },
+   {
+    "name": "screen-enter",
+    "value": "200ms, opacity 0→1, translateY 6px→0",
+    "purpose": "Incoming screen, details↔reader."
+   },
+   {
+    "name": "disclosure",
+    "value": "200ms height",
+    "purpose": "Sidebar width, shelf list, description More/Less."
+   },
+   {
+    "name": "overlay",
+    "value": "150ms fade + zoom 95%",
+    "purpose": "Menus, dialogs, tooltips."
+   },
+   {
+    "name": "cover-zoom",
+    "value": "transform 300ms ease-out, scale 1.03",
+    "purpose": "Cover hover inside its frame."
+   },
+   {
+    "name": "chrome-fade",
+    "value": "opacity 200ms",
+    "purpose": "Reader chrome."
+   }
+  ],
+  "breakpoints": [
+   {
+    "name": "sm",
+    "value": "640px",
+    "purpose": "Gutters grow; header meta and chapter dates appear."
+   },
+   {
+    "name": "lg",
+    "value": "1024px",
+    "purpose": "Widest gutters."
+   }
+  ]
+ },
+ "components": [
+  {
+   "name": "Primary Button",
+   "kind": "button",
+   "refersTo": "button-primary",
+   "description": "The one main action of a view.",
+   "html": "<button class=\"ds-btn ds-btn-primary\">Continue</button>",
+   "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 16px;border-radius:8px;font:700 14px 'Zen Kaku Gothic New',system-ui;border:1px solid transparent;cursor:pointer;transition:background-color .15s,color .15s,transform .15s}.ds-btn:active{transform:scale(.98)}.ds-btn:focus-visible{outline:none;border-color:var(--ring,#D25837);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring,#D25837) 50%,transparent)}.ds-btn:disabled{opacity:.5;pointer-events:none}.ds-btn-primary{background:#EDE7DF;color:#0E0C0B}.ds-btn-primary:hover{background:color-mix(in srgb,#EDE7DF 88%,transparent)}"
+  },
+  {
+   "name": "Outline Button",
+   "kind": "button",
+   "refersTo": "button-outline",
+   "description": "Secondary action beside a primary.",
+   "html": "<button class=\"ds-btn ds-btn-outline\">Add to library</button>",
+   "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 16px;border-radius:8px;font:700 14px 'Zen Kaku Gothic New',system-ui;border:1px solid transparent;cursor:pointer;transition:background-color .15s,color .15s,transform .15s}.ds-btn:active{transform:scale(.98)}.ds-btn:focus-visible{outline:none;border-color:var(--ring,#D25837);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring,#D25837) 50%,transparent)}.ds-btn:disabled{opacity:.5;pointer-events:none}.ds-btn-outline{background:#161311;color:#EDE7DF;border-color:#342E2A}.ds-btn-outline:hover{background:#1F1B18}"
+  },
+  {
+   "name": "Ghost Button",
+   "kind": "button",
+   "refersTo": "button-ghost",
+   "description": "Toolbar and row actions.",
+   "html": "<button class=\"ds-btn ds-btn-ghost\">Filter</button>",
+   "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 16px;border-radius:8px;font:700 14px 'Zen Kaku Gothic New',system-ui;border:1px solid transparent;cursor:pointer;transition:background-color .15s,color .15s,transform .15s}.ds-btn:active{transform:scale(.98)}.ds-btn:focus-visible{outline:none;border-color:var(--ring,#D25837);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring,#D25837) 50%,transparent)}.ds-btn:disabled{opacity:.5;pointer-events:none}.ds-btn-ghost{background:transparent;color:#A39B91}.ds-btn-ghost:hover{background:#1F1B18;color:#EDE7DF}"
+  },
+  {
+   "name": "Destructive Button",
+   "kind": "button",
+   "refersTo": "button-destructive",
+   "description": "Remove/Delete; outline only.",
+   "html": "<button class=\"ds-btn ds-btn-danger\">Remove</button>",
+   "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 16px;border-radius:8px;font:700 14px 'Zen Kaku Gothic New',system-ui;border:1px solid transparent;cursor:pointer;transition:background-color .15s,color .15s,transform .15s}.ds-btn:active{transform:scale(.98)}.ds-btn:focus-visible{outline:none;border-color:var(--ring,#D25837);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring,#D25837) 50%,transparent)}.ds-btn:disabled{opacity:.5;pointer-events:none}.ds-btn-danger{background:transparent;color:#E8553A;border-color:color-mix(in srgb,#E8553A 40%,transparent)}.ds-btn-danger:hover{background:color-mix(in srgb,#E8553A 10%,transparent)}"
+  },
+  {
+   "name": "Input",
+   "kind": "input",
+   "refersTo": "input",
+   "description": "Search and text fields.",
+   "html": "<input class=\"ds-input\" placeholder=\"Search library  ⌘K\">",
+   "css": ".ds-input{height:36px;width:240px;padding:0 12px;border-radius:8px;border:1px solid #342E2A;background:#161311;color:#EDE7DF;font:500 14px 'Zen Kaku Gothic New',system-ui;outline:none}.ds-input::placeholder{color:#A39B91}.ds-input:focus-visible{border-color:#D25837;box-shadow:0 0 0 3px color-mix(in srgb,#D25837 25%,transparent)}"
+  },
+  {
+   "name": "Underline Tabs",
+   "kind": "nav",
+   "refersTo": "tab-active",
+   "description": "Shelves, browse modes, settings sections.",
+   "html": "<div class=\"ds-tabs\"><span class=\"on\">Reading <i>12</i></span><span>On Hold <i>3</i></span><span>Completed <i>40</i></span></div>",
+   "css": ".ds-tabs{display:flex;gap:24px;border-bottom:1px solid #2A2522;background:#0E0C0B;font:500 14px 'Zen Kaku Gothic New',system-ui;color:#A39B91}.ds-tabs span{padding:10px 0;border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer}.ds-tabs span:hover{color:#EDE7DF}.ds-tabs span.on{color:#EDE7DF;font-weight:700;border-color:#D25837}.ds-tabs i{font-style:normal;font-size:12px;color:#857D75;margin-left:6px;font-variant-numeric:tabular-nums}"
+  },
+  {
+   "name": "Sidebar Item",
+   "kind": "nav",
+   "refersTo": "nav-item-active",
+   "description": "Top-level places; active is the negative.",
+   "html": "<nav class=\"ds-nav\"><a class=\"on\">Library</a><a>Browse</a><a>History</a></nav>",
+   "css": ".ds-nav{display:flex;flex-direction:column;gap:2px;width:200px;padding:8px;background:#0E0C0B;font:500 14px 'Zen Kaku Gothic New',system-ui}.ds-nav a{height:36px;display:flex;align-items:center;padding:0 10px;border-radius:6px;color:#A39B91;cursor:pointer;transition:background-color .15s,color .15s}.ds-nav a:hover{background:#161311;color:#EDE7DF}.ds-nav a.on{background:#EDE7DF;color:#0E0C0B;font-weight:700}"
+  },
+  {
+   "name": "Menu",
+   "kind": "custom",
+   "refersTo": "popover",
+   "description": "Dropdown and context menus.",
+   "html": "<div class=\"ds-menu\"><div>Details</div><div>Continue</div><div>Move to shelf</div><hr><div class=\"x\">Remove</div></div>",
+   "css": ".ds-menu{width:180px;padding:4px;background:#1A1715;border:1px solid #2A2522;border-radius:6px;box-shadow:0 4px 6px -1px rgba(0,0,0,.3),0 2px 4px -2px rgba(0,0,0,.3);font:500 14px 'Zen Kaku Gothic New',system-ui;color:#EDE7DF}.ds-menu div{padding:6px 8px;border-radius:4px;cursor:default}.ds-menu div:hover{background:#1F1B18}.ds-menu hr{border:0;border-top:1px solid #2A2522;margin:4px -4px}.ds-menu .x{color:#E8553A}"
+  },
+  {
+   "name": "Mark",
+   "kind": "custom",
+   "refersTo": "mark",
+   "description": "Brand mark: the app icon tile, cream ど on orange.",
+   "html": "<span class=\"ds-mark\">ど</span>",
+   "css": ".ds-mark{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:7px;background:#D25837;color:#F2E8DE;font:900 17px 'Zen Kaku Gothic New','Hiragino Sans',system-ui}"
+  }
+ ],
+ "narrative": {
+  "northStar": "The Lacquer Box",
+  "overview": "Dokusho is a black urushi box with an orange lining. The room is one quiet, near-black ground; the manga covers carry all the colour; shu (the orange of the app icon) shows only where something is the brand, chosen or focused, like the lining you see when the lid opens. Energy comes from type, not ornament: one black-weight heading per screen, set tight, over calm medium-weight UI. The reader is the purest form of it: everything but the page fades away.\n\nLight and dark follow the OS and share one layout; dark leads. Light is pale paper with lacquer ink, never cream. The brand is one thing everywhere: the app icon tile (cream hiragana ど on orange) is the mark, its orange is the accent, its cream is the letter. Japanese character lives in the small things: the ど mark, Zen Kaku Gothic's proportions, hairline seams instead of boxes, and space. Nothing a non-Japanese reader needs to understand is in Japanese. Rejected along the way: streaming-style grey grids with accent badges everywhere, cream-and-serif bookishness, neon-on-black, decorative patterns.",
+  "keyCharacteristics": [
+   "One ground per surface; panels divide with 1px seams, not shadows or tinted boxes.",
+   "Covers are the only colour in the room and the only shadowed objects in it.",
+   "Shu means brand / selected / focused. Nothing else is orange.",
+   "Selection inside navigation is a negative: bone fill, lacquer text.",
+   "One display heading per screen; a short type scale does the rest.",
+   "Every screen works at half-screen split widths with the 60px icon rail."
+  ],
+  "rules": [
+   {
+    "name": "The Lining Rule",
+    "body": "Shu appears only for brand, selected or focused. If an element is orange and none of those three, it is wrong.",
+    "section": "colors"
+   },
+   {
+    "name": "The Three Tones Rule",
+    "body": "Text is bone, ash or dim. No fourth grey, no opacity-tinted text.",
+    "section": "colors"
+   },
+   {
+    "name": "The Negative Rule",
+    "body": "Inside navigation (sidebar, segmented choices), \"you are here\" is the inverse of the room: bone fill with lacquer text in dark, ink fill with paper text in light. Tooltips use the same negative.",
+    "section": "colors"
+   },
+   {
+    "name": "The Only Covers Cast Rule",
+    "body": "In the room, nothing but covers gets a drop shadow: no cards, no buttons, no panels, no list rows.",
+    "section": "elevation"
+   }
+  ],
+  "dos": [
+   "**Do** use the shadcn token names (`bg-background`, `text-muted-foreground`, `text-dim`, `border-border`, `text-shu`, `border-shu`); both themes come free.",
+   "**Do** open every top-level screen with `Screen` + `ScreenHeader`, and use `UnderlineTabs`, `gridClass`, `SettingRow` instead of new variants.",
+   "**Do** keep empty states as a section title + one sentence that teaches + at most two actions.",
+   "**Do** check new text colours against the ground: ≥ 4.5:1 (dim is the floor).",
+   "**Do** make every new screen work at 720px wide with the icon rail.",
+   "**Do** use the icon tile as the only mark, at its own colours."
+  ],
+  "donts": [
+   "**Don't** use shu for anything that isn't brand, selected or focused.",
+   "**Don't** add drop shadows, gradients, glass or tinted panels to cards or sections.",
+   "**Don't** add a second display heading on a screen or a new font.",
+   "**Don't** put small uppercase labels above headings.",
+   "**Don't** use remote images or fonts directly: covers and pages go through `imageUrl()` (the `dokusho-img://` proxy); fonts are bundled.",
+   "**Don't** add settings that nothing reads; remove an option when its feature goes.",
+   "**Don't** open a dialog for anything a menu, panel or inline control can do."
+  ]
+ }
+}

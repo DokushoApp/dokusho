@@ -1,21 +1,9 @@
-import React from 'react';
+import React, {useState} from 'react';
 import {useNavigate} from "react-router";
-import {
-  BookOpen,
-  BookPlus,
-  FolderPlus,
-  Info,
-  ExternalLink,
-  Star, Trash
-} from 'lucide-react';
-import {useAtom, useAtomValue} from "jotai";
-import {focusAtom} from "jotai-optics";
-import {categoriesAtom, settingsAtom} from "@/store/settings.js";
-import {libraryAtom, mangaListAtom, saveLibraryAtom} from "@/store/library.js";
-import {nanoid} from 'nanoid';
-import {cn} from "@/lib/utils";
-
-// Import ShadCN UI components
+import {Bookmark, BookOpen, FolderInput, Info, Trash2} from 'lucide-react';
+import {useAtomValue} from "jotai";
+import {categoriesAtom} from "@/store/settings.js";
+import {mangaListAtom} from "@/store/library.js";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -26,181 +14,90 @@ import {
   ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
-import {Badge} from "@/components/ui/badge";
-import {convertFileSrc, invoke} from "@tauri-apps/api/core";
-import {
-  isInLibrary,
-  useMangaLibrary,
-} from "@/hooks/useMangaLibrary.js";
+import {imageUrl} from "@/lib/sources";
+import {isInLibrary, useMangaLibrary} from "@/hooks/useMangaLibrary.js";
+import {cn} from "@/lib/utils";
 
+export const chapterLabel = (c) => c?.number != null ? `Ch. ${c.number}` : (c?.title || 'Chapter');
 
-/**
- * MangaCard component displays a manga item with cover, title and context menu
- *
- * @param {Object} props
- * @param {Object} props.manga - Manga data object
- * @param {Function} props.onClick - Optional click handler for the card
- * @param {string} props.className - Optional class names
- * @returns {JSX.Element}
- */
-const MangaCard = ({manga, onClick, isLibrary}) => {
+/** Cover with a fixed-height caption so every card in a grid shares one baseline. */
+const MangaCard = ({manga, isLibrary}) => {
   const navigate = useNavigate();
   const categories = useAtomValue(categoriesAtom);
   const mangaList = useAtomValue(mangaListAtom);
+  const {addMangaToLibrary, updateMangaCategory, deleteMangaFromLibrary} = useMangaLibrary();
+  const [broken, setBroken] = useState(false);
 
-  const {
-    addMangaToLibrary,
-    updateMangaCategory,
-    deleteMangaFromLibrary
-  } = useMangaLibrary();
-
-  // Check if manga is already in library
   const inLibrary = isInLibrary(mangaList, manga);
+  const total = manga.chapters_total || 0;
+  const read = manga.chapters_read || 0;
 
-  // Handle viewing manga details
-  const handleViewDetails = () => {
-    if (onClick) {
-      onClick(manga);
-    } else {
-      // Default navigation
-      navigate('/manga/', {state: {manga}});
-    }
-  };
-
-  // Handle reading the manga
-  const handleReadNow = () => {
-    // Navigate to reader with the first chapter if available
-    if (manga.firstChapter) {
-      navigate('/reader', {state: {manga, chapter: manga.firstChapter}});
-    } else {
-      // If no chapter info, just show details
-      handleViewDetails();
-    }
-  };
-
-  // Handle getting cover image based on source
-  const getCoverImage = () => {
-    if (manga.source_id === "local") {
-      return convertFileSrc(manga.cover)
-    } else {
-      return manga.cover;
-    }
-
-    // Default placeholder
-    return 'https://placehold.co/200x280?text=No+Cover';
-  };
+  const openDetails = () => navigate('/manga', {state: {manga}});
+  const continueReading = () => manga.last_read
+    ? navigate('/reader', {state: {manga, chapter: manga.last_read}})
+    : openDetails();
 
   return (
     <ContextMenu>
-      <ContextMenuTrigger>
-        <div
-          className={cn(
-            "group relative rounded-lg shadow-sm overflow-hidden transition-all hover:shadow-md bg-card text-card-foreground cursor-pointer h-full",
-          )}
-          onClick={handleViewDetails}
-        >
-          {/* Cover Image */}
-          <div className="relative overflow-hidden aspect-[2/3]">
-            <img
-              src={getCoverImage()}
-              alt={manga.title}
-              className="w-60 h-full object-cover transition-transform group-hover:scale-105"
-              onError={(e) => {
-                e.target.onerror = null;
-                // Try a smaller thumbnail if the large one fails
-                if (e.target.src.includes('.512.jpg')) {
-                  e.target.src = e.target.src.replace('.512.jpg', '.256.jpg');
-                } else {
-                  // Final fallback
-                  e.target.src = 'https://placehold.co/200x280?text=No+Cover';
-                }
-              }}
-            />
-
-            {/* Source badge */}
-            <div className="absolute top-2 left-2 flex gap-1">
-              {isLibrary && (
-                <Badge variant="primary" className="text-xs px-1.5 py-0 font-normal bg-background text-foreground">
-                  {manga.source_id}
-                </Badge>
-              )}
-
-              {!isLibrary && inLibrary && (
-                <Badge variant="secondary" className="text-[10px] px-1.5 py-0 font-normal">
-                  <Star className="w-3 h-3 mr-0.5"/>
-                  Library
-                </Badge>
-              )}
-            </div>
-
-            {/* Gradient overlay for title text contrast */}
-            <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/80 to-transparent"/>
-
-            {/* Title on cover image */}
-            <div className="absolute bottom-0 left-0 right-0 p-3 z-10">
-              <h3 className="text-white font-medium text-sm line-clamp-2">{manga.title}</h3>
-            </div>
-
-            {/* Hover overlay with quick actions */}
-            {!isLibrary && (
-              <div
-                className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleReadNow();
-                  }}
-                  className="bg-primary text-primary-foreground p-2 rounded-full hover:bg-primary/90 transition-colors"
-                  title="Read Now"
-                >
-                  <BookOpen className="w-5 h-5"/>
-                </button>
-
-                <button
-                  onClick={async () => await addMangaToLibrary(manga, categories[0]?.id)}
-                  className="bg-primary text-primary-foreground p-2 rounded-full hover:bg-primary/90 transition-colors"
-                  title={"Add to Library"}
-                >
-                  <BookPlus className="w-5 h-5"/>
-                </button>
-              </div>
+      <ContextMenuTrigger asChild>
+        <button type="button" onClick={openDetails} className="group flex min-w-0 flex-col text-left outline-none">
+          <div className="relative aspect-[2/3] w-full overflow-hidden rounded-md bg-muted shadow-[0_0_0_1px_color-mix(in_srgb,var(--foreground)_6%,transparent),0_14px_26px_-16px_rgba(0,0,0,.7)] transition-shadow group-focus-visible:ring-2 group-focus-visible:ring-ring group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-background">
+            {manga.cover && !broken ? (
+              <img
+                src={imageUrl(manga.source_id, manga.cover)}
+                alt=""
+                loading="lazy"
+                className="size-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
+                onError={() => setBroken(true)}
+              />
+            ) : (
+              <span className="absolute inset-0 grid place-items-center p-3 text-center text-meta font-bold text-dim">{manga.title}</span>
+            )}
+            {!isLibrary && inLibrary && (
+              <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-[4px] bg-background/85 px-1.5 py-0.5 text-[11px] font-bold backdrop-blur-sm">
+                <Bookmark className="size-3"/> In library
+              </span>
             )}
           </div>
-        </div>
+
+          {isLibrary && (
+            <div className="mt-2.5 h-0.5 w-full overflow-hidden bg-border" aria-hidden>
+              <div className="h-full bg-foreground" style={{width: total ? `${Math.min(100, (read / total) * 100)}%` : 0}}/>
+            </div>
+          )}
+
+          <h3 className={cn("line-clamp-2 h-[2.7em] text-sm leading-[1.35] font-bold", isLibrary ? "mt-2" : "mt-2.5")}>
+            {manga.title}
+          </h3>
+
+          {isLibrary && (
+            <div className="mt-1 flex items-baseline justify-between gap-2 text-meta text-muted-foreground">
+              {manga.source_id === 'local'
+                ? <span className="text-dim">Local</span>
+                : manga.last_read
+                  ? <span className="truncate font-bold text-foreground">{chapterLabel(manga.last_read)}</span>
+                  : <span className="text-dim">Not started</span>}
+              {total > 0 && <span className="shrink-0 tabular-nums text-dim">{read} / {total}</span>}
+            </div>
+          )}
+        </button>
       </ContextMenuTrigger>
 
-      <ContextMenuContent className="w-64">
-        <ContextMenuItem onClick={handleViewDetails}>
-          <Info className="mr-2 h-4 w-4"/>
-          <span>View</span>
+      <ContextMenuContent className="w-56">
+        <ContextMenuItem onClick={openDetails}><Info/>Details</ContextMenuItem>
+        <ContextMenuItem onClick={continueReading}>
+          <BookOpen/>{manga.last_read ? `Continue ${chapterLabel(manga.last_read)}` : 'Start reading'}
         </ContextMenuItem>
-
-        <ContextMenuItem onClick={handleReadNow}>
-          <BookOpen className="mr-2 h-4 w-4"/>
-          <span>Read Now</span>
-        </ContextMenuItem>
-
         <ContextMenuSeparator/>
-
-        {/* Add to Library Submenu */}
         <ContextMenuSub>
-          <ContextMenuSubTrigger>
-            <BookPlus className="mr-2 h-4 w-4"/>
-            <span>{inLibrary ? "Update Category" : "Add to Library"}</span>
-          </ContextMenuSubTrigger>
-          <ContextMenuSubContent className="w-48">
+          <ContextMenuSubTrigger><FolderInput className="mr-2 size-4"/>{inLibrary ? 'Move to shelf' : 'Add to library'}</ContextMenuSubTrigger>
+          <ContextMenuSubContent className="w-44">
             {categories.map(category => (
               <ContextMenuItem
                 key={category.id}
-                onClick={async () => {
-                  if (inLibrary) {
-                    await addMangaToLibrary(manga, category.id);
-                  } else {
-                    await updateMangaCategory(manga, category.id);
-                  }
-                }}
+                onClick={() => inLibrary ? updateMangaCategory(manga, category.id) : addMangaToLibrary(manga, category.id)}
               >
-                <span>{category.name}</span>
+                {category.name}
               </ContextMenuItem>
             ))}
           </ContextMenuSubContent>
@@ -208,13 +105,8 @@ const MangaCard = ({manga, onClick, isLibrary}) => {
         {inLibrary && (
           <>
             <ContextMenuSeparator/>
-            {/* Danger Zone */}
-            <ContextMenuItem
-              onClick={async () => await deleteMangaFromLibrary(manga)}
-              className="text-destructive focus:text-destructive focus:bg-destructive/10"
-            >
-              <Trash className="mr-2 h-4 w-4"/>
-              <span>Delete</span>
+            <ContextMenuItem variant="destructive" onClick={() => deleteMangaFromLibrary(manga)}>
+              <Trash2/>Remove from library
             </ContextMenuItem>
           </>
         )}

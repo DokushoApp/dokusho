@@ -1,80 +1,35 @@
-import React, { useState } from "react";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
-import { useAtom } from "jotai";
-import { focusAtom } from "jotai-optics";
-import { settingsAtom, saveSettingsAtom } from "@/store/settings";
+import React, {useState} from "react";
+import {useAtom, useAtomValue} from "jotai";
+import {focusAtom} from "jotai-optics";
+import {categoriesAtom, saveSettingsAtom, settingsAtom} from "@/store/settings";
+import {Button} from "@/components/ui/button";
+import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import CategoryManager from "@/components/settings/CategoryManager";
+import SettingRow, {SettingsSection} from "@/components/settings/SettingRow.jsx";
 
-const categoriesAtom = focusAtom(settingsAtom, optic => optic.prop("categories"));
-const selectedCategoryAtom = focusAtom(settingsAtom, optic => optic.prop("selected_category_tab"));
 const defaultCategoryAtom = focusAtom(settingsAtom, optic => optic.prop("default_category"));
 
 const LibrarySettings = () => {
-  const [isManagerOpen, setIsManagerOpen] = useState(false);
-
-  const [categories] = useAtom(categoriesAtom);
+  const [managerOpen, setManagerOpen] = useState(false);
+  const categories = useAtomValue(categoriesAtom);
   const [defaultCategory, setDefaultCategory] = useAtom(defaultCategoryAtom);
   const [, saveSettings] = useAtom(saveSettingsAtom);
 
-  const handleValueChange = (setter, value) => {
-    setter(value);
-    setTimeout(() => saveSettings(), 0);
-  };
-
   return (
-    <div className="space-y-6">
-      <p className="text-muted-foreground text-left mb-4">
-        Configure how your manga library is organized
-      </p>
-
-      <div className="flex items-center">
-        <Label className="w-48">Edit Categories</Label>
-        <div>
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1"
-            onClick={() => setIsManagerOpen(true)}
-          >
-            Manage
-          </Button>
-        </div>
-      </div>
-
-      <div className="flex items-center">
-        <Label htmlFor="defaultCategory" className="w-48">Default Category</Label>
-        <div className="w-64">
-          <Select
-            value={defaultCategory}
-            onValueChange={(value) => handleValueChange(setDefaultCategory, value)}
-          >
-            <SelectTrigger id="defaultCategory">
-              <SelectValue placeholder="Select default category" />
-            </SelectTrigger>
-            <SelectContent>
-              {categories.map((category) => (
-                <SelectItem key={category.id} value={category.id}>
-                  {category.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-
-      <CategoryManager
-        open={isManagerOpen}
-        onClose={() => setIsManagerOpen(false)}
-      />
-    </div>
+    <SettingsSection>
+      <SettingRow label="Shelves" description={`${categories.length} shelves. Add, rename, reorder or delete them.`}>
+        <Button variant="outline" onClick={() => setManagerOpen(true)}>Manage shelves</Button>
+      </SettingRow>
+      <SettingRow label="Default shelf" description="Where new series and imports go, and the shelf the library opens on." htmlFor="defaultShelf">
+        <Select value={defaultCategory} onValueChange={(v) => { setDefaultCategory(v); setTimeout(() => saveSettings(), 0); }}>
+          <SelectTrigger id="defaultShelf" className="w-44"><SelectValue/></SelectTrigger>
+          <SelectContent>
+            {categories.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </SettingRow>
+      <CategoryManager open={managerOpen} onClose={() => setManagerOpen(false)}/>
+    </SettingsSection>
   );
 };
 

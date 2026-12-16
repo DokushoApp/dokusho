@@ -1,405 +1,87 @@
-import React, {useState, useEffect, useRef, useCallback} from 'react';
+import React from 'react';
 import {useLocation, useNavigate} from 'react-router';
 import {useAtomValue} from 'jotai';
-import {
-  ArrowLeft,
-  BookOpen,
-  Calendar,
-  Filter,
-  Plus,
-  Library,
-  SortAsc,
-  User,
-  AlertCircle, ChevronLeft
-} from 'lucide-react';
+import {ChevronLeft} from 'lucide-react';
 
-import useFetchMangaDetails from "@/hooks/useFetchMangaDetails"
+import useFetchMangaDetails from "@/hooks/useFetchMangaDetails";
 import useFetchMangaChapters from "@/hooks/useFetchMangaChapters";
-import {Button} from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger
-} from '@/components/ui/dropdown-menu';
-import {Badge} from '@/components/ui/badge';
-import {Skeleton} from '@/components/ui/skeleton';
-import {
-  HoverCard,
-  HoverCardContent,
-  HoverCardTrigger
-} from '@/components/ui/hover-card';
-import {mangaListAtom} from "@/store/library.js";
-import {categoriesAtom} from "@/store/settings.js"
 import {useMangaLibrary} from "@/hooks/useMangaLibrary.js";
-import {convertFileSrc} from "@tauri-apps/api/core";
+import {mangaListAtom} from "@/store/library.js";
+import {categoriesAtom} from "@/store/settings.js";
+import {imageUrl, openExternal} from "@/lib/sources";
+import {Button} from '@/components/ui/button';
+import {Screen} from "@/components/base/ScreenHeader.jsx";
+import Cover from "@/components/details/Cover.jsx";
+import Info from "@/components/details/Info.jsx";
+import ChapterList from "@/components/details/ChapterList.jsx";
 
-/**
- * Manga details page component
- * Displays manga information, chapters, and related actions
- */
 const MangaDetails = () => {
-  const location = useLocation();
+  const {state} = useLocation();
   const navigate = useNavigate();
-  const mangaList = useAtomValue(mangaListAtom)
   const categories = useAtomValue(categoriesAtom);
-  const manga = location.state?.manga;
+  const mangaList = useAtomValue(mangaListAtom);
+  const {addMangaToLibrary, updateMangaCategory} = useMangaLibrary();
+  const passed = state?.manga;
+  // Prefer the library entry: it carries reading progress.
+  const entry = mangaList.find(m => m.id === passed?.id && m.source_id === passed?.source_id);
+  const manga = entry || passed;
 
-  const {
-    addMangaToLibrary
-  } = useMangaLibrary();
-
-  // Local state for chapter sorting and pagination
-  const [sortOrder, setSortOrder] = useState('desc');
-  const [offset, setOffset] = useState(0);
-  const chaptersListRef = useRef(null);
-  const observerRef = useRef(null);
-
-  const {data: details, error: detailsError, loading: detailsLoading} = useFetchMangaDetails(manga);
-  const {chapters, error: chaptersError, loading: chaptersLoading, hasMore} = useFetchMangaChapters(
-    manga, 
-    offset, 
-    sortOrder, 
-    offset > 0 // append when offset > 0
-  );
-
-  // Handle sorting order change - reset offset when sort order changes
-  const handleSort = () => {
-    setSortOrder(prevOrder => {
-      const newOrder = prevOrder === 'desc' ? 'asc' : 'desc';
-      setOffset(0); // Reset offset when sort order changes
-      return newOrder;
-    });
-  };
-
-  // Infinite scroll handler
-  const lastChapterElementRef = useCallback((node) => {
-    if (chaptersLoading) return;
-    if (observerRef.current) observerRef.current.disconnect();
-    
-    observerRef.current = new IntersectionObserver(entries => {
-      if (entries[0].isIntersecting && hasMore && !chaptersLoading) {
-        setOffset(prevOffset => prevOffset + 100); // MangaDex default limit is 100
-      }
-    });
-    
-    if (node) observerRef.current.observe(node);
-  }, [chaptersLoading, hasMore]);
-
-  // Cleanup IntersectionObserver on unmount
-  useEffect(() => {
-    return () => {
-      if (observerRef.current) {
-        observerRef.current.disconnect();
-      }
-    };
-  }, []);
-
-  const isInLibrary = mangaList.some(m =>
-    (m.id === manga.id && m.source_id === manga.source_id)
-  );
-
-  const handleReadChapter = (chapter) => {
-    if (chapter.isLocal) {
-      navigate('/reader', {
-        state: {
-          manga: {
-            ...manga,
-            path: chapter.path || manga.path
-          }
-        }
-      });
-    } else {
-      navigate('/reader', {
-        state: {
-          manga,
-          chapter
-        }
-      });
-    }
-  };
+  const {data: details, loading: detailsLoading} = useFetchMangaDetails(manga);
+  const {chapters, error: chaptersError, loading: chaptersLoading} = useFetchMangaChapters(manga);
 
   if (!manga) {
     return (
-      <div className="flex h-full w-full items-center justify-center">
-        <div className="text-center">
-          <h3 className="text-xl font-medium">Manga not found</h3>
-          <p className="text-muted-foreground">The manga information could not be loaded.</p>
-          <Button
-            onClick={() => navigate('/')}
-            className="mt-4"
-          >
-            Return to Library
-          </Button>
-        </div>
-      </div>
+      <Screen>
+        <h1 className="text-display">Not found</h1>
+        <p className="text-sm text-muted-foreground">This series couldn’t be opened.</p>
+        <Button className="w-fit" onClick={() => navigate('/')}>Back to Library</Button>
+      </Screen>
     );
   }
 
+  const status = details?.status && details.status[0].toUpperCase() + details.status.slice(1);
+  const cover = manga.cover || details?.cover;
+  // External chapters (official site only) open in the browser; the reader gets the rest.
+  const read = (chapter) => chapter.externalUrl ? openExternal(chapter.externalUrl) : navigate('/reader', {state: {manga, chapter}});
+  const readable = chapters.filter(c => !c.externalUrl);
+  const externalOnly = readable.length === 0 && chapters.length > 0;
+  const startFrom = externalOnly ? chapters : readable; // newest first: the oldest is last
+
   return (
-    <div className="h-full w-full overflow-auto no-scrollbar">
-      <div className="flex items-center ">
-        <div
-          onClick={() => navigate(-1)}
-          className="flex flex-row gap-1 py-4 text-bold text-muted-foreground hover:text-foreground"
-        >
-          <ChevronLeft size={24} strokeWidth={2}/>
-          Back
-        </div>
+    <Screen className="gap-8">
+      <button type="button" onClick={() => navigate(-1)}
+              className="-ml-1 flex w-fit items-center gap-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
+        <ChevronLeft className="size-4"/>Back
+      </button>
 
-      </div>
+      <section className="flex flex-col gap-8 sm:flex-row">
+        <Cover src={cover && imageUrl(manga.source_id, cover)}/>
+        <Info
+          title={manga.title || details?.title}
+          meta={[details?.authors?.join(', '), status, details?.year].filter(Boolean)}
+          tags={details?.tags}
+          description={details?.description || manga.description}
+          loading={detailsLoading}
+          lastRead={entry?.last_read}
+          canRead={!chaptersLoading && chapters.length > 0}
+          externalOnly={externalOnly}
+          onRead={() => read(entry?.last_read || startFrom[startFrom.length - 1])}
+          categories={categories}
+          shelfId={entry?.category}
+          onShelf={(id) => entry ? updateMangaCategory(manga, id) : addMangaToLibrary(manga, id)}
+        />
+      </section>
 
-      <div className="flex flex-row gap-6">
-        <div className="flex-shrink-0">
-          <div className="relative overflow-hidden rounded-lg shadow-md"
-               style={{width: '280px', maxWidth: '100%'}}>
-            <img
-              src={manga.source_id === "local" ? convertFileSrc(manga.cover) : manga.cover}
-              alt={manga.title}
-              className="w-full object-cover"
-              style={{aspectRatio: '2/3'}}
-              onError={(e) => {
-                e.target.onerror = null;
-                e.target.src = 'https://placehold.co/400x600?text=No+Cover';
-              }}
-            />
-          </div>
-
-          <div className="mt-4 flex flex-col gap-2">
-            <Button
-              className="w-full"
-              onClick={() => chapters.length > 0 && handleReadChapter(chapters[0])}
-              disabled={chapters.length === 0 || chaptersLoading}
-            >
-              <BookOpen className="mr-2 h-4 w-4"/>
-              Start Reading
-            </Button>
-
-            {isInLibrary ? (
-              <Button variant="outline" className="w-full">
-                <Library className="mr-2 h-4 w-4"/>
-                In Library
-              </Button>
-            ) : (
-              <DropdownMenu>
-                <DropdownMenuTrigger className="w-full">
-                  <div className={`inline-flex items-center justify-center gap-2 w-full px-4 py-2 
-                      rounded-md text-sm font-medium border border-input bg-background 
-                      shadow-xs hover:bg-accent hover:text-accent-foreground 
-                      dark:bg-input/30 dark:border-input dark:hover:bg-input/50`}>
-                    <Plus className="h-4 w-4"/>
-                    Add to Library
-                  </div>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent>
-                  {categories.map(category => (
-                    <DropdownMenuItem key={category.id} value={category.id} className={'w-full'}
-                                      onClick={async () => await addMangaToLibrary(manga, category.id)}>
-                      {category.name}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-          </div>
-        </div>
-
-        <div className="flex-1">
-          <div className="mb-6">
-            <h1 className="text-3xl font-bold">{manga.title}</h1>
-            <div className="flex flex-wrap items-center gap-2 mb-4">
-              {details?.status && (
-                <Badge variant="outline" className="capitalize">
-                  {details.status}
-                </Badge>
-              )}
-
-              {details?.tags && details.tags.length > 0 && (
-                <>
-                  {details.tags.slice(0, 3).map((tag, index) => (
-                    <Badge key={index} variant="outline">
-                      {tag}
-                    </Badge>
-                  ))}
-
-                  {details.tags.length > 3 && (
-                    <HoverCard>
-                      <HoverCardTrigger>
-                        <Badge variant="outline" className="cursor-pointer">
-                          +{details.tags.length - 3} more
-                        </Badge>
-                      </HoverCardTrigger>
-                      <HoverCardContent className="w-80">
-                        <div className="flex flex-wrap gap-1">
-                          {details.tags.slice(3).map((tag, index) => (
-                            <Badge key={index + 3} variant="outline">
-                              {tag}
-                            </Badge>
-                          ))}
-                        </div>
-                      </HoverCardContent>
-                    </HoverCard>
-                  )}
-                </>
-              )}
-
-              {manga.source !== 'local' && detailsLoading && (
-                <>
-                  <Skeleton className="h-6 w-16 rounded-full"/>
-                  <Skeleton className="h-6 w-20 rounded-full"/>
-                  <Skeleton className="h-6 w-24 rounded-full"/>
-                </>
-              )}
-            </div>
-
-            <div className="space-y-2 mb-4">
-              {details?.authors && details.authors.length > 0 ? (
-                <div className="flex items-center">
-                  <User className="h-4 w-4 mr-2 text-muted-foreground"/>
-                  <span className="text-sm font-medium mr-2">Author:</span>
-                  <span className="text-sm">{details.authors.join(', ')}</span>
-                </div>
-              ) : manga.source !== 'local' && detailsLoading ? (
-                <div className="flex items-center">
-                  <User className="h-4 w-4 mr-2 text-muted-foreground"/>
-                  <span className="text-sm font-medium mr-2">Author:</span>
-                  <Skeleton className="h-4 w-32"/>
-                </div>
-              ) : null}
-
-              {details?.artists && details.artists.length > 0 ? (
-                <div className="flex items-center">
-                  <User className="h-4 w-4 mr-2 text-muted-foreground"/>
-                  <span className="text-sm font-medium mr-2">Artist:</span>
-                  <span className="text-sm">{details.artists.join(', ')}</span>
-                </div>
-              ) : manga.source !== 'local' && detailsLoading ? (
-                <div className="flex items-center">
-                  <User className="h-4 w-4 mr-2 text-muted-foreground"/>
-                  <span className="text-sm font-medium mr-2">Artist:</span>
-                  <Skeleton className="h-4 w-32"/>
-                </div>
-              ) : null}
-            </div>
-
-            <div className="mb-6">
-              <h3 className="text-lg font-medium mb-2">Description</h3>
-              <div className="text-sm text-muted-foreground">
-                {manga?.description ? (
-                  <p className="whitespace-pre-line">{manga.description}</p>
-                ) : manga.source !== 'local' && detailsLoading ? (
-                  <div className="space-y-2">
-                    <Skeleton className="w-full h-4"/>
-                    <Skeleton className="w-full h-4"/>
-                    <Skeleton className="w-3/4 h-4"/>
-                  </div>
-                ) : (
-                  <p>No description available.</p>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-medium">Chapters</h3>
-              {manga.source !== 'local' && (
-                <div className="flex items-center space-x-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleSort}
-                  >
-                    <SortAsc className="h-4 w-4 mr-2"/>
-                    {sortOrder === 'desc' ? 'Newest First' : 'Oldest First'}
-                  </Button>
-
-                  <Button variant="outline" size="sm">
-                    <Filter className="h-4 w-4"/>
-                  </Button>
-                </div>
-              )}
-            </div>
-
-            {chaptersLoading ? (
-              <div className="space-y-2">
-                {[...Array(5)].map((_, index) => (
-                  <div
-                    key={`skeleton-${index}`}
-                    className="flex items-center justify-between p-3 rounded-md border"
-                  >
-                    <div className="flex-1">
-                      <Skeleton className="w-3/4 h-5 mb-2"/>
-                      <Skeleton className="w-1/4 h-3"/>
-                    </div>
-                    <Skeleton className="w-8 h-8 rounded-md"/>
-                  </div>
-                ))}
-              </div>
-            ) : chaptersError ? (
-              <div
-                className="flex flex-col items-center justify-center p-8 rounded-md border border-destructive/20 bg-destructive/5 text-center">
-                <AlertCircle className="h-8 w-8 text-destructive mb-2"/>
-                <p className="text-destructive">{chaptersError}</p>
-              </div>
-            ) : chapters.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground border rounded-md p-4">
-                <p>No chapters available.</p>
-              </div>
-            ) : (
-              <div className="space-y-2" ref={chaptersListRef}>
-                {chapters.map((chapter, index) => {
-                  // Attach ref to last chapter for infinite scroll
-                  const isLastChapter = index === chapters.length - 1;
-                  return (
-                    <div
-                      key={chapter.id}
-                      ref={isLastChapter ? lastChapterElementRef : null}
-                      className="flex items-center justify-between p-3 rounded-md border hover:bg-accent cursor-pointer transition-colors"
-                      onClick={() => handleReadChapter(chapter)}
-                    >
-                      <div className="flex-1">
-                        <div className="font-medium">
-                          {chapter.volume ? `Vol. ${chapter.volume} ` : ''}
-                          {chapter.number && !chapter.isLocal ? `Ch. ${chapter.number}` : ''}
-                          {chapter.title && !chapter.title.includes(`Chapter ${chapter.number}`) &&
-                            (chapter.isLocal ? chapter.title : ` - ${chapter.title}`)}
-                        </div>
-                        {chapter.published_at && (
-                          <div className="text-xs text-muted-foreground flex items-center">
-                            <Calendar className="h-3 w-3 mr-1"/>
-                            {new Date(chapter.published_at).toLocaleDateString()}
-                          </div>
-                        )}
-                      </div>
-                      <Button size="sm" variant="ghost">
-                        <BookOpen className="h-4 w-4"/>
-                      </Button>
-                    </div>
-                  );
-                })}
-                {chaptersLoading && hasMore && (
-                  <div className="space-y-2">
-                    {[...Array(3)].map((_, index) => (
-                      <div
-                        key={`skeleton-loading-${index}`}
-                        className="flex items-center justify-between p-3 rounded-md border"
-                      >
-                        <div className="flex-1">
-                          <Skeleton className="w-3/4 h-5 mb-2"/>
-                          <Skeleton className="w-1/4 h-3"/>
-                        </div>
-                        <Skeleton className="w-8 h-8 rounded-md"/>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
+      <ChapterList
+        chapters={chapters}
+        loading={chaptersLoading}
+        error={chaptersError}
+        sortable={manga.source_id !== 'local'}
+        lastReadId={entry?.last_read?.id}
+        readCount={entry?.chapters_read}
+        onRead={read}
+      />
+    </Screen>
   );
 };
 
