@@ -3,203 +3,140 @@ use tauri::Manager;
 use std::fs;
 use std::path::Path;
 use nanoid::nanoid;
-use chrono;
 use zip::ZipArchive;
-use crate::library::models::{Manga, MangaInput, Library};
+use crate::library::models::Imported;
 
-pub fn delete_manga(path: &str) -> Result<(), String> {
-    fs::remove_dir_all(path)
-        .map_err(|err| format!("Failed to delete manga: {}", err))?;
-    Ok(())
+/// Delete an imported series' folder. Only folders inside `library_root` (<app data>/library) can go:
+/// the path comes from the webview, so anything else is refused.
+pub fn delete_manga(library_root: &Path, path: &str) -> Result<(), String> {
+    let root = library_root.canonicalize().map_err(|err| format!("Library folder missing: {err}"))?;
+    let target = Path::new(path).canonicalize().map_err(|err| format!("Failed to delete manga: {err}"))?;
+    if target == root || !target.starts_with(&root) {
+        return Err("Refused: only folders inside Dokusho's library can be deleted".into());
+    }
+    fs::remove_dir_all(&target).map_err(|err| format!("Failed to delete manga: {err}"))
 }
 
-pub fn import_manga_folder<R: Runtime>(
-    app: AppHandle<R>,
-    manga_input: MangaInput,
-) -> Result<Manga, String> {
-    // Generate a unique ID for the manga
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn delete_stays_inside_the_library() {
+        let base = std::env::temp_dir().join(format!("dokusho-del-{}", nanoid!()));
+        let root = base.join("library");
+        let inside = root.join("series");
+        let outside = base.join("elsewhere");
+        fs::create_dir_all(&inside).unwrap();
+        fs::create_dir_all(&outside).unwrap();
+        assert!(delete_manga(&root, outside.to_str().unwrap()).is_err());
+        assert!(delete_manga(&root, inside.join("../../elsewhere").to_str().unwrap()).is_err());
+        assert!(delete_manga(&root, root.to_str().unwrap()).is_err());
+        assert!(delete_manga(&root, inside.to_str().unwrap()).is_ok());
+        assert!(!inside.exists() && outside.exists());
+        fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn nested_pages_keep_apart() {
+        use std::io::Write;
+        let base = std::env::temp_dir().join(format!("dokusho-imp-{}", nanoid!()));
+        let (src, out_cbz, out_dir) = (base.join("src"), base.join("cbz"), base.join("dir"));
+        for d in [src.join("v1"), src.join("v2"), out_cbz.clone(), out_dir.clone()] {
+            fs::create_dir_all(d).unwrap();
+        }
+        fs::write(src.join("v1/001.jpg"), b"one").unwrap();
+        fs::write(src.join("v2/001.jpg"), b"two").unwrap();
+        fs::write(src.join("notes.txt"), b"skip").unwrap();
+        let cbz = base.join("book.cbz");
+        let mut zip = zip::ZipWriter::new(fs::File::create(&cbz).unwrap());
+        for (name, data) in [("v1/001.jpg", "one"), ("v2/001.jpg", "two"), ("../evil.jpg", "x")] {
+            zip.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+            zip.write_all(data.as_bytes()).unwrap();
+        }
+        zip.finish().unwrap();
+
+        copy_folder_images(&src, &out_dir).unwrap();
+        extract_cbz_file(&cbz, &out_cbz).unwrap();
+        for out in [&out_dir, &out_cbz] {
+            let mut names: Vec<String> = fs::read_dir(out).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into()).collect();
+            names.sort();
+            assert_eq!(names, ["v1_001.jpg", "v2_001.jpg"]);
+            assert_eq!(fs::read(out.join("v2_001.jpg")).unwrap(), b"two");
+        }
+        assert!(!base.join("evil.jpg").exists());
+        fs::remove_dir_all(base).unwrap();
+    }
+}
+
+const IMAGE_EXTENSIONS: [&str; 4] = [".jpg", ".jpeg", ".png", ".webp"];
+
+fn is_image(name: &str) -> bool {
+    let name = name.to_lowercase();
+    IMAGE_EXTENSIONS.iter().any(|ext| name.ends_with(ext))
+}
+
+/// One file name for a page found at `rel` inside a folder or archive: `v1/001.jpg` → `v1_001.jpg`,
+/// so pages from different subfolders neither collide nor lose their order.
+fn flat_name(rel: &Path) -> String {
+    rel.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("_")
+}
+
+/// Copy a folder's images, or unpack a CBZ's, into a new `<app data>/library/<id>/`.
+/// The webview adds the library entry: library.json has one writer.
+pub fn import<R: Runtime>(app: &AppHandle<R>, source: &Path, cbz: bool) -> Result<Imported, String> {
     let id = nanoid!();
-
-    // Get app data directory
-    let app_data_dir = app.path().app_data_dir().map_err(|err| err.to_string())?;
-
-    // Create library directory if it doesn't exist
-    let library_path = app_data_dir.join("library");
-    fs::create_dir_all(&library_path).map_err(|err| err.to_string())?;
-
-    // Create manga-specific directory
-    let manga_dir = library_path.join(&id);
-    fs::create_dir_all(&manga_dir).map_err(|err| err.to_string())?;
-
-    // Source folder path
-    let source_folder = Path::new(&manga_input.path);
-
-    // Copy files from source to destination
-    copy_folder_contents(source_folder, &manga_dir).map_err(|err| err.to_string())?;
-
-    // Find suitable cover image
-    let cover = find_cover_image(&manga_dir).unwrap_or_default();
-
-    // Create manga struct
-    let manga = Manga {
-        id: id.clone(),
-        title: manga_input.title,
-        path: manga_dir
-            .to_str()
-            .ok_or("Failed to convert path to string")?
-            .to_string(),
-        category: manga_input.category,
-        cover,
-        last_read: None,
-        created_at: chrono::Utc::now().to_string(),
-        progress: 0,
-        source: "local".to_string(),
-    };
-
-    // Save manga to library.json
-    add_manga_to_library(&app, &manga).map_err(|err| err.to_string())?;
-
-    Ok(manga)
+    let dir = app.path().app_data_dir().map_err(|err| err.to_string())?.join("library").join(&id);
+    fs::create_dir_all(&dir).map_err(|err| err.to_string())?;
+    let copied = if cbz { extract_cbz_file(source, &dir) } else { copy_folder_images(source, &dir) };
+    if let Err(err) = copied {
+        let _ = fs::remove_dir_all(&dir); // no half-copied folders left behind
+        return Err(err);
+    }
+    Ok(Imported {
+        id,
+        path: dir.to_str().ok_or("Library path is not valid UTF-8")?.to_string(),
+        cover: find_cover_image(&dir).unwrap_or_default(),
+    })
 }
 
-pub async fn import_manga_cbz<R: Runtime>(
-    app: AppHandle<R>,
-    manga_input: MangaInput,
-) -> Result<Manga, String> {
-    // Generate a unique ID for the manga
-    let id = nanoid!();
-
-    // Get app data directory
-    let app_data_dir = app.path().app_data_dir().map_err(|err| err.to_string())?;
-
-    // Create library directory if it doesn't exist
-    let library_path = app_data_dir.join("library");
-    fs::create_dir_all(&library_path).map_err(|err| err.to_string())?;
-
-    // Create manga-specific directory
-    let manga_dir = library_path.join(&id);
-    fs::create_dir_all(&manga_dir).map_err(|err| err.to_string())?;
-
-    // Extract CBZ file to the manga directory
-    extract_cbz_file(&manga_input.path, &manga_dir).map_err(|err| err.to_string())?;
-
-    // Find suitable cover image
-    let cover = find_cover_image(&manga_dir).unwrap_or_default();
-
-    // Create manga struct
-    let manga = Manga {
-        id: id.clone(),
-        title: manga_input.title,
-        path: manga_dir
-            .to_str()
-            .ok_or("Failed to convert path to string")?
-            .to_string(),
-        category: manga_input.category,
-        cover,
-        last_read: None,
-        created_at: chrono::Utc::now().to_string(),
-        progress: 0,
-        source: "local".to_string(),
-    };
-
-    add_manga_to_library(&app, &manga).map_err(|err| err.to_string())?;
-
-    Ok(manga)
-}
-
-// Helper function to add manga to library.json
-fn add_manga_to_library<R: Runtime>(app: &AppHandle<R>, manga: &Manga) -> Result<(), String> {
-    let app_data_dir = app.path().app_data_dir().map_err(|err| err.to_string())?;
-    let library_file = app_data_dir.join("library.json");
-
-    // Read existing library or create a new one
-    let mut library: Library = if library_file.exists() {
-        let content = fs::read_to_string(&library_file).map_err(|err| err.to_string())?;
-        serde_json::from_str(&content).unwrap_or_else(|_| Library { manga: Vec::new() })
-    } else {
-        Library { manga: Vec::new() }
-    };
-
-    // Add new manga
-    library.manga.push(manga.clone());
-
-    // Write back to file
-    let json = serde_json::to_string_pretty(&library).map_err(|err| err.to_string())?;
-    fs::write(library_file, json).map_err(|err| err.to_string())?;
-
-    Ok(())
-}
-
-// Extract CBZ file to a directory
-fn extract_cbz_file(cbz_path: &str, destination: &Path) -> Result<(), String> {
-    // Open the CBZ file
-    let file = fs::File::open(cbz_path).map_err(|e| format!("Failed to open CBZ file: {}", e))?;
-
-    // Create a ZipArchive from the file
-    let mut archive =
-        ZipArchive::new(file).map_err(|e| format!("Failed to read CBZ as ZIP archive: {}", e))?;
-
-    // Extract each file from the archive
+fn extract_cbz_file(cbz_path: &Path, destination: &Path) -> Result<(), String> {
+    let file = fs::File::open(cbz_path).map_err(|e| format!("Failed to open CBZ file: {e}"))?;
+    let mut archive = ZipArchive::new(file).map_err(|e| format!("Failed to read CBZ as ZIP archive: {e}"))?;
     for i in 0..archive.len() {
-        let mut file = archive
-            .by_index(i)
-            .map_err(|e| format!("Failed to access file in archive: {}", e))?;
-
-        // Get the file name
-        let file_name = match file.enclosed_name() {
-            Some(path) => path.to_owned(),
-            None => continue, // Skip files with unsafe names
-        };
-
-        // Skip directories and non-image files
-        if file.is_dir() {
+        let mut file = archive.by_index(i).map_err(|e| format!("Failed to access file in archive: {e}"))?;
+        let Some(rel) = file.enclosed_name() else { continue }; // skip unsafe names
+        if file.is_dir() || !is_image(&rel.to_string_lossy()) {
             continue;
         }
-
-        // Check if it's an image file
-        let file_name_lower = file_name.to_string_lossy().to_lowercase();
-        if !file_name_lower.ends_with(".jpg")
-            && !file_name_lower.ends_with(".jpeg")
-            && !file_name_lower.ends_with(".png")
-            && !file_name_lower.ends_with(".webp")
-        {
-            continue;
-        }
-
-        // Create the destination path
-        let dest_path = destination.join(file_name.file_name().unwrap());
-
-        // Create a file to write to
-        let mut outfile = fs::File::create(&dest_path)
-            .map_err(|e| format!("Failed to create output file: {}", e))?;
-
-        // Copy the file data
-        std::io::copy(&mut file, &mut outfile)
-            .map_err(|e| format!("Failed to write file data: {}", e))?;
+        let mut out = fs::File::create(destination.join(flat_name(&rel))).map_err(|e| format!("Failed to create output file: {e}"))?;
+        std::io::copy(&mut file, &mut out).map_err(|e| format!("Failed to write file data: {e}"))?;
     }
-
     Ok(())
 }
 
-// Helper function to copy folder contents
-fn copy_folder_contents(source: &Path, destination: &Path) -> Result<(), std::io::Error> {
-    for entry in fs::read_dir(source)? {
-        let entry = entry?;
-        let file_type = entry.file_type()?;
-        let source_path = entry.path();
-        let file_name = source_path.file_name().unwrap();
-        let destination_path = destination.join(file_name);
-
-        if file_type.is_file() {
-            fs::copy(&source_path, &destination_path)?;
+/// Images from `source` and its subfolders. Symlinked folders are not followed (no loops).
+fn copy_folder_images(source: &Path, destination: &Path) -> Result<(), String> {
+    fn walk(dir: &Path, root: &Path, destination: &Path) -> std::io::Result<()> {
+        for entry in fs::read_dir(dir)? {
+            let entry = entry?;
+            let path = entry.path();
+            let kind = entry.file_type()?;
+            if kind.is_dir() {
+                walk(&path, root, destination)?;
+            } else if kind.is_file() && is_image(&entry.file_name().to_string_lossy()) {
+                let rel = path.strip_prefix(root).unwrap_or(&path);
+                fs::copy(&path, destination.join(flat_name(rel)))?;
+            }
         }
+        Ok(())
     }
-    Ok(())
+    walk(source, source, destination).map_err(|err| err.to_string())
 }
 
 // Function to find a suitable cover image in the manga directory
 fn find_cover_image(manga_dir: &Path) -> Option<String> {
-    let image_extensions = [".jpg", ".jpeg", ".png", ".webp"];
+    let image_extensions = IMAGE_EXTENSIONS;
     let cover_keywords = ["cover", "front", "001", "page1", "page01", "0001"];
 
     // Try to find a file that looks like a cover

@@ -4,6 +4,7 @@ import {Bookmark, BookOpen, FolderInput, Info, Trash2} from 'lucide-react';
 import {useAtomValue} from "jotai";
 import {categoriesAtom} from "@/store/settings.js";
 import {mangaListAtom} from "@/store/library.js";
+import {readsAtom, readsOf} from "@/store/reads.js";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -16,11 +17,10 @@ import {
 } from "@/components/ui/context-menu";
 import {imageUrl} from "@/lib/sources";
 import {isInLibrary, useMangaLibrary} from "@/hooks/useMangaLibrary.js";
-import {cn} from "@/lib/utils";
 
 export const chapterLabel = (c) => c?.number != null ? `Ch. ${c.number}` : (c?.title || 'Chapter');
 
-/** Cover with a fixed-height caption so every card in a grid shares one baseline. */
+/** A poster: title (and, in Library, where you are; elsewhere "In library") on the cover. Same card everywhere. */
 const MangaCard = ({manga, isLibrary}) => {
   const navigate = useNavigate();
   const categories = useAtomValue(categoriesAtom);
@@ -30,7 +30,8 @@ const MangaCard = ({manga, isLibrary}) => {
 
   const inLibrary = isInLibrary(mangaList, manga);
   const total = manga.chapters_total || 0;
-  const read = manga.chapters_read || 0;
+  const marks = readsOf(useAtomValue(readsAtom), manga);
+  const read = Math.min(marks ? marks.read.length : manga.chapters_read || 0, total || Infinity);
 
   const openDetails = () => navigate('/manga', {state: {manga}});
   const continueReading = () => manga.last_read
@@ -47,39 +48,28 @@ const MangaCard = ({manga, isLibrary}) => {
                 src={imageUrl(manga.source_id, manga.cover)}
                 alt=""
                 loading="lazy"
+                decoding="async"
                 className="size-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
                 onError={() => setBroken(true)}
               />
-            ) : (
-              <span className="absolute inset-0 grid place-items-center p-3 text-center text-meta font-bold text-dim">{manga.title}</span>
-            )}
-            {!isLibrary && inLibrary && (
-              <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-[4px] bg-background/85 px-1.5 py-0.5 text-[11px] font-bold backdrop-blur-sm">
-                <Bookmark className="size-3"/> In library
-              </span>
-            )}
+            ) : null}
+            {/* Poster: title and place on the cover over a scrim (fixed colours: it sits on artwork in both themes). */}
+            <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-[rgba(8,6,5,.92)] via-[rgba(8,6,5,.6)] via-55% to-transparent px-2.5 pt-10 pb-3 text-[#F4EEE6]">
+              <h3 className="line-clamp-2 text-[13px] leading-[1.35] font-bold">{manga.title}</h3>
+              {isLibrary ? (
+                <div className="mt-0.5 flex items-baseline justify-between gap-2 text-meta text-[rgba(244,238,230,.75)]">
+                  <span className="truncate">
+                    {manga.source_id === 'local' ? 'Local' : manga.last_read ? chapterLabel(manga.last_read) : 'Not started'}
+                  </span>
+                  {total > 0 && <span className="shrink-0 tabular-nums">{read} / {total}</span>}
+                </div>
+              ) : inLibrary && (
+                <div className="mt-0.5 flex items-center gap-1 text-meta text-[rgba(244,238,230,.75)]">
+                  <Bookmark className="size-3"/> In library
+                </div>
+              )}
+            </div>
           </div>
-
-          {isLibrary && (
-            <div className="mt-2.5 h-0.5 w-full overflow-hidden bg-border" aria-hidden>
-              <div className="h-full bg-foreground" style={{width: total ? `${Math.min(100, (read / total) * 100)}%` : 0}}/>
-            </div>
-          )}
-
-          <h3 className={cn("line-clamp-2 h-[2.7em] text-sm leading-[1.35] font-bold", isLibrary ? "mt-2" : "mt-2.5")}>
-            {manga.title}
-          </h3>
-
-          {isLibrary && (
-            <div className="mt-1 flex items-baseline justify-between gap-2 text-meta text-muted-foreground">
-              {manga.source_id === 'local'
-                ? <span className="text-dim">Local</span>
-                : manga.last_read
-                  ? <span className="truncate font-bold text-foreground">{chapterLabel(manga.last_read)}</span>
-                  : <span className="text-dim">Not started</span>}
-              {total > 0 && <span className="shrink-0 tabular-nums text-dim">{read} / {total}</span>}
-            </div>
-          )}
         </button>
       </ContextMenuTrigger>
 
@@ -115,4 +105,5 @@ const MangaCard = ({manga, isLibrary}) => {
   );
 };
 
-export default MangaCard;
+// Memo: appending a page re-renders only the new cards (items keep their identity in useFetchManga).
+export default React.memo(MangaCard);

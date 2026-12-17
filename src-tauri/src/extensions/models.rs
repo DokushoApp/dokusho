@@ -25,6 +25,15 @@ pub struct Manifest {
     /// URL of the index.json this was installed from. Set by the app, not the repo.
     #[serde(default)]
     pub repo: Option<String>,
+    /// "wasm" for a WASM source (from an `.aix` package); absent for a JS source.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+}
+
+impl Manifest {
+    pub fn is_wasm(&self) -> bool {
+        self.kind.as_deref() == Some("wasm")
+    }
 }
 
 /// A repo's index.json.

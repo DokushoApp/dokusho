@@ -5,7 +5,8 @@ import {openUrl} from "@tauri-apps/plugin-opener";
 export const DEFAULT_REPO = "https://raw.githubusercontent.com/DokushoApp/extensions/main/index.json";
 
 /** Call a plugin method: getPopular(page), getLatest(page), search(query, page),
- *  getDetails(mangaId), getChapters(mangaId), getPages(chapterId). */
+ *  getDetails(mangaId), getChapters(mangaId), getPages(chapterId, mangaId). JS plugins and
+ *  WASM (.aix) sources share this contract; Rust picks the runtime. */
 export const callSource = (sourceId, method, ...args) =>
   invoke("source_call", {id: sourceId, method, args});
 

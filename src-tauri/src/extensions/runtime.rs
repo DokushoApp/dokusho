@@ -1,7 +1,7 @@
 // src-tauri/src/extensions/runtime.rs
 // Runs a source plugin in a fresh QuickJS context. The plugin gets no file system,
-// no DOM and no direct network: only the `fetch` and `parseHtml` helpers below,
-// and `fetch` only reaches the domains its manifest declares.
+// no DOM and no direct network: only the `fetch` and `parseHtml` helpers below.
+// `fetch` starts only at the domains its manifest declares, and never reaches private addresses (net_guard).
 use std::collections::HashMap;
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
@@ -10,9 +10,10 @@ use rquickjs::{CatchResultExt, Context, Function, Runtime};
 use scraper::{Html, Selector};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use tauri_plugin_http::reqwest::{self, Url};
+use reqwest::Url;
 
 use crate::extensions::models::Manifest;
+use crate::extensions::net_guard::{public_url, redirects, PublicDns};
 
 /// The methods a plugin may implement. Anything else is refused.
 pub const METHODS: &[&str] = &["getPopular", "getLatest", "search", "getDetails", "getChapters", "getPages"];
@@ -21,9 +22,23 @@ const CALL_TIMEOUT: Duration = Duration::from_secs(60);
 const MEMORY_LIMIT: usize = 128 * 1024 * 1024;
 
 pub static HTTP: LazyLock<reqwest::Client> = LazyLock::new(|| {
+    // rustls: macOS's native TLS stops at 1.2 and api.mangadex.org now requires TLS 1.3.
     reqwest::Client::builder()
+        .use_rustls_tls()
         .user_agent(concat!("Dokusho/", env!("CARGO_PKG_VERSION")))
         .timeout(Duration::from_secs(30))
+        .build()
+        .expect("http client")
+});
+
+/// The client for requests a source chooses (fetch, images, site checks): no private addresses.
+pub static SOURCE_HTTP: LazyLock<reqwest::Client> = LazyLock::new(|| {
+    reqwest::Client::builder()
+        .use_rustls_tls()
+        .user_agent(concat!("Dokusho/", env!("CARGO_PKG_VERSION")))
+        .timeout(Duration::from_secs(30))
+        .dns_resolver(std::sync::Arc::new(PublicDns))
+        .redirect(redirects())
         .build()
         .expect("http client")
 });
@@ -88,11 +103,11 @@ fn do_fetch(req: &str, domains: &[String]) -> Value {
     let result = (|| -> Result<Value, String> {
         let req: FetchRequest = serde_json::from_str(req).map_err(|e| e.to_string())?;
         let url = Url::parse(&req.url).map_err(|e| format!("bad url {}: {e}", req.url))?;
-        if !allowed(&url, domains) {
+        if !allowed(&url, domains) || !public_url(&url) {
             return Err(format!("{} is not in this source's allowed domains", url.host_str().unwrap_or("?")));
         }
         let method = reqwest::Method::from_bytes(req.method.to_uppercase().as_bytes()).map_err(|e| e.to_string())?;
-        let mut builder = HTTP.request(method, url);
+        let mut builder = SOURCE_HTTP.request(method, url);
         for (k, v) in &req.headers {
             builder = builder.header(k, v);
         }
@@ -176,6 +191,7 @@ mod tests {
             domains: domains.iter().map(|d| d.to_string()).collect(),
             referer: None,
             repo: None,
+            kind: None,
         }
     }
 

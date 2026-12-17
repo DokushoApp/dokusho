@@ -1,59 +1,98 @@
-import React from "react";
-import {Check, ChevronDown, ExternalLink} from "lucide-react";
+import React, {forwardRef} from "react";
+import {ArrowLeftRight, Check, ChevronDown, ExternalLink, Heart, Play, Plus} from "lucide-react";
+import {Tooltip, TooltipContent, TooltipTrigger} from "@/components/ui/tooltip";
 import {Button} from "@/components/ui/button";
 import {Skeleton} from "@/components/ui/skeleton";
-import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger} from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {chapterLabel} from "@/components/base/MangaCard.jsx";
 import Description from "@/components/details/Description.jsx";
+import {cn} from "@/lib/utils";
 
-/** Title, facts, the one primary action (Continue / Start), shelf picker, tags and description. */
-/** `externalOnly`: every chapter lives on the official site, so the primary action opens it there. */
-const Info = ({title, meta, tags, description, loading, lastRead, canRead, externalOnly, onRead, categories, shelfId, onShelf}) => {
+/**
+ * The series header beside the cover (DESIGN.md → Manga details): where it comes from (source · language, one
+ * label), title, authors, one line of facts (with "n read"), actions, description, tags. No tables: every fact is text.
+ * The ref goes on the title, so the top bar knows when it scrolled away.
+ */
+/** A secondary option as an icon button; the tooltip (and aria-label) names it. */
+const IconOption = ({label, children, ...props}) => (
+  <Tooltip>
+    <TooltipTrigger asChild>
+      <Button variant="ghost" size="icon" aria-label={label} className="text-muted-foreground hover:text-foreground" {...props}>{children}</Button>
+    </TooltipTrigger>
+    <TooltipContent>{label}</TooltipContent>
+  </Tooltip>
+);
+
+const Info = forwardRef(function Info({
+  origin, title, authors, facts, tags, description, loading, lastRead, canRead, externalOnly, onRead,
+  categories, shelfId, onShelf, onAdd, onRemove, favourite, onFavourite, siteUrl, onOpenSite, onMigrate,
+}, titleRef) {
   const shelf = categories.find(c => c.id === shelfId);
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-4">
+    <div className="flex min-w-0 flex-1 flex-col gap-5 @lg:pt-2">
       <div className="flex flex-col gap-2">
-        <h1 className="text-[2rem] leading-[1.1] font-black tracking-[-0.02em] text-balance">{title}</h1>
-        {loading && !meta.length
-          ? <Skeleton className="h-4 w-48"/>
-          : meta.length > 0 && <p className="text-sm text-muted-foreground">{meta.join(' · ')}</p>}
+        {origin && <p className="text-xs font-bold tracking-[0.12em] text-muted-foreground uppercase">{origin}</p>}
+        <h1 ref={titleRef} className="text-[1.75rem] leading-[1.08] font-black @3xl:text-[2.25rem] tracking-[-0.02em] text-balance">{title}</h1>
+        {authors ? <p className="text-base text-muted-foreground">{authors}</p> : loading && <Skeleton className="mt-1 h-4 w-48"/>}
+        {facts.length > 0 && <p className="text-sm text-dim">{facts.join('  ·  ')}</p>}
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      {/* Direction A "Icon options": Continue is the one primary; the shelf is a compact menu button; favourite,
+          migrate and open on site are icon buttons named by tooltips. One row at most window sizes. */}
+      <div className="flex flex-wrap items-center gap-2">
         <Button disabled={!canRead} onClick={onRead}>
           {externalOnly
             ? <>Read on official site<ExternalLink/></>
-            : lastRead ? `Continue ${chapterLabel(lastRead)}` : 'Start reading'}
+            : <><Play className="fill-current"/>{lastRead ? `Continue ${chapterLabel(lastRead)}` : 'Start reading'}</>}
         </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline">
-              {shelf ? <><Check/>{shelf.name}</> : 'Add to library'}<ChevronDown className="text-dim"/>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-48">
-            {categories.map(c => (
-              <DropdownMenuItem key={c.id} onClick={() => onShelf(c.id)}>
-                {c.name}{shelfId === c.id && <Check className="ml-auto"/>}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+
+        {shelf ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" aria-label={`In library, shelf ${shelf.name}. Change shelf`}>
+                {shelf.name}<ChevronDown className="text-dim"/>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-52">
+              <DropdownMenuLabel className="text-meta font-medium text-muted-foreground">Move to shelf</DropdownMenuLabel>
+              {categories.map(c => (
+                <DropdownMenuItem key={c.id} onSelect={() => onShelf(c.id)}>
+                  {c.name}{shelfId === c.id && <Check className="ml-auto"/>}
+                </DropdownMenuItem>
+              ))}
+              <DropdownMenuSeparator/>
+              <DropdownMenuItem variant="destructive" onSelect={onRemove}>Remove from library</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : (
+          <Button variant="outline" onClick={onAdd}><Plus/>Add to library</Button>
+        )}
+
+        {onFavourite && (
+          <IconOption label={favourite ? 'Remove from favourites' : 'Add to favourites'} onClick={onFavourite} aria-pressed={favourite}>
+            {/* key: the pop replays each time it turns on */}
+            <Heart key={String(favourite)} className={cn("transition-colors", favourite && "animate-heart-pop fill-shu text-shu")}/>
+          </IconOption>
+        )}
+        {onMigrate && <IconOption label="Migrate to another source" onClick={onMigrate}><ArrowLeftRight/></IconOption>}
+        {siteUrl && <IconOption label="Open on the source's site" onClick={onOpenSite}><ExternalLink/></IconOption>}
       </div>
 
+      {description ? <Description text={description}/> : loading && (
+        <div className="flex max-w-[72ch] flex-col gap-2"><Skeleton className="h-3.5 w-full"/><Skeleton className="h-3.5 w-full"/><Skeleton className="h-3.5 w-2/3"/></div>
+      )}
+
       {tags?.length > 0 && (
-        <ul className="flex flex-wrap gap-1.5">
-          {tags.slice(0, 8).map(tag => (
-            <li key={tag} className="rounded-md border px-2 py-0.5 text-xs text-muted-foreground">{tag}</li>
+        <ul className="flex flex-wrap gap-1.5" aria-label="Tags">
+          {tags.map(tag => (
+            <li key={tag} className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground">{tag}</li>
           ))}
         </ul>
       )}
-
-      {description ? <Description text={description}/> : loading && (
-        <div className="flex max-w-[68ch] flex-col gap-2"><Skeleton className="h-3.5 w-full"/><Skeleton className="h-3.5 w-full"/><Skeleton className="h-3.5 w-2/3"/></div>
-      )}
     </div>
   );
-};
+});
 
 export default Info;

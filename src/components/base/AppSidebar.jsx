@@ -1,28 +1,17 @@
-import React, {useState} from "react";
-import {NavLink, useLocation, useNavigate} from "react-router";
-import {useAtomValue, useSetAtom} from "jotai";
-import {BookOpen, ChevronRight, Compass, History, PanelLeft, Settings} from "lucide-react";
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarHeader,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarMenuSub,
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
-  useSidebar,
-} from "@/components/ui/sidebar.jsx";
-import {categoriesAtom} from "@/store/settings.js";
-import {activeShelfAtom, libraryShelfAtom} from "@/store/library.js";
+import React from "react";
+import {NavLink, useLocation} from "react-router";
+import {BookOpen, Compass, History, Settings} from "lucide-react";
+import {Tooltip, TooltipContent, TooltipTrigger} from "@/components/ui/tooltip";
+import {useSidebar} from "@/components/ui/sidebar.jsx";
 import {cn} from "@/lib/utils";
 import markUrl from "@/assets/mark.png";
 
+/** Sidebar widths in px: expanded and the icon rail (DESIGN.md → Window chrome). */
+export const WIDE = 216;
+export const RAIL = 88;
+
 const NAV = [
+  {title: "Library", url: "/", icon: BookOpen, end: true},
   {title: "Browse", url: "/browse", icon: Compass},
   {title: "History", url: "/history", icon: History},
 ];
@@ -32,109 +21,48 @@ export const Mark = ({className = "size-7"}) => (
   <img src={markUrl} alt="" draggable={false} className={`shrink-0 select-none ${className}`}/>
 );
 
-export function AppSidebar() {
+/**
+ * One nav item. Its icon sits 35px from the sidebar's edge in both widths (16px padding + 19px), which is the
+ * centre of the 88px rail, so collapsing only narrows the sidebar and fades the label: nothing moves.
+ */
+function Item({to, end, icon: Icon, title, expanded}) {
   const {pathname} = useLocation();
-  const navigate = useNavigate();
-  const {toggleSidebar, state} = useSidebar();
-  const categories = useAtomValue(categoriesAtom);
-  const activeShelf = useAtomValue(activeShelfAtom);
-  const setShelf = useSetAtom(libraryShelfAtom);
-  const onLibrary = pathname === "/";
-  const [shelvesOpen, setShelvesOpen] = useState(onLibrary);
-  const shelvesShown = shelvesOpen && state === "expanded"; // the rail hides the shelf list
-
-  const isActive = (url) => pathname.startsWith(url);
-  // First click goes to Library and opens its shelves; on Library it folds them.
-  const openLibrary = () => {
-    if (onLibrary && state === "expanded") return setShelvesOpen(open => !open);
-    navigate("/");
-    setShelvesOpen(true);
-  };
-  const openShelf = (id) => {
-    setShelf(id);
-    if (!onLibrary) navigate("/");
-  };
-  const shelves = [{id: "continue", name: "Continue"}, ...categories];
-
+  const active = end ? pathname === to : pathname.startsWith(to);
   return (
-    <Sidebar collapsible="icon">
-      <SidebarHeader className="px-3 pt-5 pb-6">
-        <div className="flex items-center gap-2.5 px-1">
-          <Mark/>
-          <span className="text-lg font-black tracking-tight text-foreground group-data-[collapsible=icon]:hidden">Dokusho</span>
-        </div>
-      </SidebarHeader>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <NavLink to={to} end={end} aria-label={title} aria-current={active ? "page" : undefined}
+                 className={cn("flex h-[38px] w-full shrink-0 items-center gap-3 rounded-[9px] pl-[19px] text-[13.5px] whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                   active ? "bg-primary font-bold text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
+          <Icon className="size-[18px] shrink-0"/>
+          <span className={cn("transition-opacity duration-150", !expanded && "opacity-0")}>{title}</span>
+        </NavLink>
+      </TooltipTrigger>
+      {/* Only the rail needs names on hover. */}
+      <TooltipContent side="right" hidden={expanded}>{title}</TooltipContent>
+    </Tooltip>
+  );
+}
 
-      <SidebarContent className="px-1">
-        <SidebarGroup>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                {/* With the shelves open, the current shelf carries the negative and Library only turns bold. */}
-                <SidebarMenuButton
-                  isActive={onLibrary && !shelvesShown}
-                  tooltip="Library"
-                  onClick={openLibrary}
-                  aria-expanded={shelvesOpen}
-                  className={cn(onLibrary && shelvesShown && "font-bold text-sidebar-accent-foreground")}
-                >
-                  <BookOpen/>
-                  <span>Library</span>
-                  <ChevronRight className={cn("ml-auto !size-3.5 text-dim transition-transform duration-200", shelvesOpen && "rotate-90")}/>
-                </SidebarMenuButton>
-                <div
-                  inert={shelvesOpen ? undefined : ""}
-                  className={cn("grid transition-[grid-template-rows] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]", shelvesOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}
-                >
-                  <div className="overflow-hidden">
-                    <SidebarMenuSub className="mt-1 mb-1">
-                      {shelves.map(shelf => (
-                        <SidebarMenuSubItem key={shelf.id}>
-                          <SidebarMenuSubButton asChild isActive={onLibrary && activeShelf === shelf.id}>
-                            <button type="button" onClick={() => openShelf(shelf.id)} className="w-full text-meta">
-                              <span>{shelf.name}</span>
-                            </button>
-                          </SidebarMenuSubButton>
-                        </SidebarMenuSubItem>
-                      ))}
-                    </SidebarMenuSub>
-                  </div>
-                </div>
-              </SidebarMenuItem>
-              {NAV.map(item => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton asChild isActive={isActive(item.url)} tooltip={item.title}>
-                    <NavLink to={item.url}>
-                      <item.icon/>
-                      <span>{item.title}</span>
-                    </NavLink>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-      </SidebarContent>
-
-      <SidebarFooter className="px-2 pb-4">
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton asChild isActive={isActive("/settings")} tooltip="Settings">
-              <NavLink to="/settings">
-                <Settings/>
-                <span>Settings</span>
-              </NavLink>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton onClick={toggleSidebar} tooltip={state === "expanded" ? "Collapse sidebar" : "Expand sidebar"}>
-              <PanelLeft/>
-              <span>Collapse</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarFooter>
-    </Sidebar>
+/** The sidebar: the frame material (same as the top strip), 216px or the 88px rail, width animates 240ms. */
+export function AppSidebar() {
+  const {state} = useSidebar();
+  const expanded = state === "expanded";
+  return (
+    <nav aria-label="Main"
+         className="chrome flex shrink-0 flex-col overflow-hidden px-4 pt-1 pb-4 shadow-[inset_-1px_0_0_var(--border)] transition-[width] duration-[240ms]"
+         style={{width: expanded ? WIDE : RAIL}}>
+      <div className="mb-3.5 flex h-10 shrink-0 items-center gap-2.5 pl-3.5 whitespace-nowrap">
+        <Mark/>
+        <span className={cn("text-lg font-black tracking-tight text-foreground transition-opacity duration-150", !expanded && "opacity-0")}>Dokusho</span>
+      </div>
+      <div className="flex flex-col gap-1">
+        {NAV.map(item => <Item key={item.url} to={item.url} end={item.end} icon={item.icon} title={item.title} expanded={expanded}/>)}
+      </div>
+      <div className="mt-auto">
+        <Item to="/settings" icon={Settings} title="Settings" expanded={expanded}/>
+      </div>
+    </nav>
   );
 }
 

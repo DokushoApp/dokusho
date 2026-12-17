@@ -1,15 +1,16 @@
 import React from 'react';
 import {ChevronLeft, Settings2} from 'lucide-react';
-import {cn} from '@/lib/utils';
 import {Button} from '@/components/ui/button.jsx';
+import {cn, IS_MAC} from '@/lib/utils';
 
-/** Top bar (recedes when not `visible`; keyboard focus brings it back) and the always-on page-progress line. */
-const ReaderChrome = ({visible, series, chapter, pageLabel, progress, settingsOpen, onBack, onSettings, onPointerEnter, onPointerLeave}) => (
+/** Top bar (recedes when not `visible`; keyboard focus brings it back). */
+const ReaderChrome = ({visible, series, chapter, pageLabel, settingsOpen, onBack, onSettings, onPointerEnter, onPointerLeave}) => (
   <>
-    <div onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave}
+    <div data-tauri-drag-region onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave}
          className={cn(
            "absolute inset-x-0 top-0 z-20 flex items-center gap-2 bg-gradient-to-b from-background via-background/85 to-transparent px-3 pt-3 pb-6 transition-opacity duration-200 focus-within:pointer-events-auto focus-within:opacity-100",
-           visible ? "opacity-100" : "pointer-events-none opacity-0"
+           visible ? "opacity-100" : "pointer-events-none opacity-0",
+           IS_MAC && "pt-[calc(0.75rem+var(--titlebar))]" // below the window buttons (window_buttons.rs)
          )}>
       <Button onClick={onBack} size="icon" variant="ghost" aria-label="Back">
         <ChevronLeft className="size-5"/>
@@ -22,10 +23,6 @@ const ReaderChrome = ({visible, series, chapter, pageLabel, progress, settingsOp
       <Button onClick={onSettings} size="icon" variant="ghost" aria-label="Reader settings" aria-expanded={settingsOpen}>
         <Settings2 className="size-5"/>
       </Button>
-    </div>
-
-    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-0.5 bg-border" aria-hidden>
-      <div className="h-full bg-foreground transition-[width] duration-200" style={{width: `${progress * 100}%`}}/>
     </div>
   </>
 );

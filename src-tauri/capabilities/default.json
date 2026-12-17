@@ -11,6 +11,7 @@
     "dialog:default",
     "core:window:default",
     "core:window:allow-start-dragging",
+    "core:window:allow-set-theme",
     {
       "identifier": "fs:default",
       "allow": [
@@ -34,7 +35,6 @@
           "path": "$APPDATA/*"
         }
       ]
-    },
-    "http:default"
+    }
   ]
 }

@@ -1,5 +1,4 @@
-import {exists, readTextFile, writeTextFile} from "@tauri-apps/plugin-fs";
-import {BaseDirectory} from "@tauri-apps/api/path";
+import {readJson, writeJson} from "@/lib/jsonFile.js";
 import {atom} from "jotai";
 import {focusAtom} from "jotai-optics";
 import {libraryLandingAtom, settingsAtom} from "@/store/settings.js";
@@ -15,38 +14,19 @@ const mangaListAtom = focusAtom(libraryAtom, optic=> optic.prop("manga"));
 const libraryShelfAtom = atom(null);
 const defaultCategoryAtom = focusAtom(settingsAtom, optic => optic.prop("default_category"));
 /** The shelf Library shows right now: the chosen one, else the landing setting. */
-const activeShelfAtom = atom(get => get(libraryShelfAtom) ?? (get(libraryLandingAtom) === "continue" ? "continue" : get(defaultCategoryAtom)));
+const activeShelfAtom = atom(get => {
+  const {show_continue, show_favourites} = get(settingsAtom);
+  const shelf = get(libraryShelfAtom) ?? (get(libraryLandingAtom) === "continue" ? "continue" : null);
+  const hidden = (shelf === "continue" && !show_continue) || (shelf === "favourites" && !show_favourites);
+  return shelf && !hidden ? shelf : get(defaultCategoryAtom);
+});
 
 const initializeLibraryAtom = atom(null, async (get, set) => {
-  const fileExists = await exists("library.json", {
-    baseDir: BaseDirectory.AppData,
-  });
+  const library = await readJson("library.json", defaultLibrary);
+  // Imports made before the webview owned library.json were saved with `source`, not `source_id`.
+  set(libraryAtom, {...library, manga: (library.manga ?? []).map(m => m.source_id ? m : {...m, source_id: m.source ?? "local"})});
+});
 
-  if (!fileExists) {
-    await writeTextFile("library.json", JSON.stringify(defaultLibrary), {
-      baseDir: BaseDirectory.AppData,
-    });
-    set(libraryAtom, defaultLibrary);
-  } else {
-    const libraryFile = await readTextFile("library.json", {
-      baseDir: BaseDirectory.AppData,
-    })
-    const library = JSON.parse(libraryFile);
-    set(libraryAtom, library);
-  }
-})
+const saveLibraryAtom = atom(null, (get) => writeJson("library.json", get(libraryAtom)));
 
-const loadLibraryAtom = atom(null, async (get, set) => {
-  const libraryData = await readTextFile("library.json", {
-    baseDir: BaseDirectory.AppData,
-  })
-  set(libraryAtom, JSON.parse(libraryData))
-})
-
-const saveLibraryAtom = atom(null, async (get, set) => {
-  await writeTextFile("library.json", JSON.stringify(get(libraryAtom)), {
-    baseDir: BaseDirectory.AppData,
-  });
-})
-
-export {libraryAtom, mangaListAtom, libraryShelfAtom, activeShelfAtom, initializeLibraryAtom,loadLibraryAtom, saveLibraryAtom};
+export {libraryAtom, mangaListAtom, libraryShelfAtom, activeShelfAtom, initializeLibraryAtom, saveLibraryAtom};

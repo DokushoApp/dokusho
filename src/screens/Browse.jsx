@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useEffect, useRef} from 'react';
 import {atom, useAtom, useAtomValue} from 'jotai';
 import {useDebounce} from '@uidotdev/usehooks';
 import {Search} from 'lucide-react';
@@ -27,13 +27,25 @@ function Browse() {
   const search = useDebounce(query.trim(), 400);
   const {data: manga, loading, error, retry, loadMore, hasNextPage} = useFetchManga(search, mode);
 
+  // Infinite scroll: the next page loads while the end is still ~2 screens away. Re-observing after each page
+  // fires again at once if the end is still that close, so a short page fills the screen by itself.
+  const end = useRef(null);
+  useEffect(() => {
+    const el = end.current;
+    if (!el || !hasNextPage || loading || error) return;
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && loadMore(),
+      {root: el.closest('[data-scroller]'), rootMargin: '0px 0px 1600px 0px'});
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasNextPage, loading, error, loadMore, manga.length]);
+
   if (extensions.length === 0) return <ExtensionEmptyState/>;
   const source = extensions.find(e => e.id === sourceId);
 
   return (
     <Screen>
       <ScreenHeader title="Browse" meta={source && `from ${source.name}`}>
-        <div className="relative w-56 max-sm:w-40">
+        <div className="relative w-56 @max-3xl:w-40">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-dim"/>
           <Input value={query} onChange={e => setQuery(e.target.value)} placeholder={`Search ${source?.name ?? 'source'}`}
                  aria-label="Search source" className="pl-9"/>
@@ -50,7 +62,7 @@ function Browse() {
           : [{id: 'popular', label: 'Popular'}, {id: 'latest', label: 'Latest'}]}
       />
 
-      {error ? (
+      {error && manga.length === 0 ? (
         <div className="flex flex-col items-start gap-3 py-16">
           <h2 className="text-xl font-bold">{source?.name ?? 'The source'} didn’t answer</h2>
           <p className="max-w-lg text-sm break-words text-muted-foreground">{error}</p>
@@ -59,11 +71,7 @@ function Browse() {
       ) : loading && manga.length === 0 ? (
         <div className={gridClass}>
           {Array.from({length: 12}).map((_, i) => (
-            <div key={i} className="flex flex-col gap-2.5">
-              <Skeleton className="aspect-[2/3] w-full rounded-md"/>
-              <Skeleton className="h-3.5 w-4/5"/>
-              <Skeleton className="h-3.5 w-1/2"/>
-            </div>
+            <Skeleton key={i} className="aspect-[2/3] w-full rounded-md"/>
           ))}
         </div>
       ) : manga.length === 0 ? (
@@ -75,9 +83,14 @@ function Browse() {
           <div className={gridClass}>
             {manga.map(item => <MangaCard key={item.id} manga={item}/>)}
           </div>
-          {hasNextPage && (
-            <div className="flex justify-center pt-4">
-              <Button variant="outline" onClick={loadMore} disabled={loading}>{loading ? 'Loading…' : 'Load more'}</Button>
+          {error ? (
+            <div className="flex items-center gap-3 pt-8 text-sm text-muted-foreground">
+              Couldn’t load more from {source?.name ?? 'the source'}.
+              <Button variant="outline" size="sm" onClick={retry}>Try again</Button>
+            </div>
+          ) : hasNextPage && (
+            <div ref={end} className={`${gridClass} pt-8`} aria-busy={loading}>
+              {loading && Array.from({length: 6}).map((_, i) => <Skeleton key={i} className="aspect-[2/3] w-full rounded-md"/>)}
             </div>
           )}
         </>

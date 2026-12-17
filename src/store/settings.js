@@ -1,18 +1,24 @@
 import { atom } from 'jotai';
-import {BaseDirectory} from "@tauri-apps/api/path";
-import {exists, readTextFile, writeTextFile} from "@tauri-apps/plugin-fs";
+import {readJson, writeJson} from "@/lib/jsonFile.js";
 import {focusAtom} from "jotai-optics";
 import {DEFAULT_REPO} from "@/lib/sources";
+import {migrateThemes} from "@/lib/themes.js";
 
 
 // Default settings values
 export const defaultSettings = {
-  theme: 'system',
+  theme: 'system', // mode: "system" | "dark" | "light"
+  theme_id: 'lacquer', // an id from lib/themes.js BUILT_IN or custom_themes; each has a dark and a light version
+  custom_themes: [],
   sidebar_collapsed: false,
+  frosted_glass: true, // macOS: the desktop shows through the window, blurred (tauri.conf windowEffects)
   default_category: "HjFCo9Zlih",
   selected_category_tab: "reading",
   manga_card_size: "default",
   library_landing: "shelf", // "shelf" | "continue"
+  show_continue: true, // Library's Continue tab
+  show_favourites: true, // Library's Favourites tab
+  library_tab_order: [], // Library tab ids in the order the user placed them (lib/tabOrder.js); shelves follow `categories`
   categories:[
     {id: "HjFCo9Zlih", name: "Picked Up"},
     {id: "M6wEcKUjJO", name: "Reading"},
@@ -24,8 +30,20 @@ export const defaultSettings = {
   reading_page_layout:"one-page",
   reader_zoom:1.0,
   reader_fit:"height", // "height" = whole page in view | "width" = page fills the width
+  // Per series ("<source_id>:<id>"): reader choices made in the reader, plus the detected mode.
+  series_reader: {},
   extension_repos: [DEFAULT_REPO],
   show_nsfw: false,
+  // Repos other than the official one are used only while this is on (Settings → Advanced).
+  community_sources: false,
+  // Advanced reader options (Settings → Advanced), the same for every series.
+  reader_auto_detect: true,
+  reader_background: "theme", // "theme" | "black" | "white"
+  reader_dim: 0, // 0–0.6, how much darker pages are drawn
+  reader_click_turn: true, // false: clicks only show or hide the controls
+  reader_preload: 2, // pages loaded ahead in paged modes
+  webtoon_width: "720", // "600" | "720" | "960" | "full"
+  webtoon_gap: false,
 };
 
 
@@ -36,93 +54,36 @@ export const readingModeAtom = focusAtom(settingsAtom, optic => optic.prop("read
 export const readerPageLayoutAtom = focusAtom(settingsAtom, optic => optic.prop("reading_page_layout"));
 export const readerZoomAtom = focusAtom(settingsAtom, optic => optic.prop("reader_zoom"));
 export const readerFitAtom = focusAtom(settingsAtom, optic => optic.prop("reader_fit"));
+export const seriesReaderAtom = focusAtom(settingsAtom, optic => optic.prop("series_reader"));
+export const communitySourcesAtom = focusAtom(settingsAtom, optic => optic.prop("community_sources"));
+/** Repos in use: all of them with community sources on, else only the official one. */
+export const activeReposAtom = atom(get => {
+  const s = get(settingsAtom);
+  return s.community_sources ? s.extension_repos : s.extension_repos.filter(r => r === DEFAULT_REPO);
+});
 export const libraryLandingAtom = focusAtom(settingsAtom, optic => optic.prop("library_landing"));
 export const extensionReposAtom = focusAtom(settingsAtom, optic => optic.prop("extension_repos"));
 
 
 
-export const initializeSettingsAtom = atom(null, async(get, set)=>{
-  const fileExists = await exists("settings.json", {
-    baseDir: BaseDirectory.AppData,
-  });
+/** Fill in missing settings. Before the community switch existed, a custom repo meant it was in use. */
+const withDefaults = (settings) => ({
+  ...defaultSettings,
+  ...settings,
+  ...migrateThemes(settings),
+  community_sources: settings.community_sources ?? (settings.extension_repos ?? []).some(r => r !== DEFAULT_REPO),
+});
 
-  if(!fileExists) {
-    await writeTextFile("settings.json", JSON.stringify(defaultSettings),{
-      baseDir: BaseDirectory.AppData,
-    });
-    set(settingsAtom, defaultSettings);
-  }else{
-    const file = await readTextFile("settings.json", {
-      baseDir: BaseDirectory.AppData,
-    })
+export const initializeSettingsAtom = atom(null, async (get, set) => {
+  set(settingsAtom, withDefaults(await readJson("settings.json", defaultSettings)));
+});
 
-    const settings = JSON.parse(file);
-
-    // Ensure all default settings exist
-    const updatedSettings = {
-      ...defaultSettings,
-      ...settings,
-    };
-
-    set(settingsAtom, updatedSettings);
+export const saveSettingsAtom = atom(null, async (get) => {
+  try {
+    await writeJson("settings.json", get(settingsAtom));
+    return true;
+  } catch (error) {
+    console.error('Failed to save settings:', error);
+    return false;
   }
-})
-
-export const loadSettingsAtom = atom(
-  null,
-  async (get, set) => {
-    try {
-      const file = await readTextFile("settings.json", {
-        baseDir: BaseDirectory.AppData,
-      })
-
-      const settings = JSON.parse(file);
-
-      // Ensure all default settings exist
-      const updatedSettings = {
-        ...defaultSettings,
-        ...settings,
-      };
-
-      set(settingsAtom, updatedSettings);
-    } catch (error) {
-      console.error('Failed to load settings:', error);
-      return null;
-    }
-  }
-);
-
-// Atom to save settings to storage
-export const saveSettingsAtom = atom(
-  null,
-  async (get, set) => {
-    try {
-      const settings = get(settingsAtom);
-      await writeTextFile("settings.json", JSON.stringify(settings),{
-        baseDir: BaseDirectory.AppData,
-      });
-      return true;
-    } catch (error) {
-      console.error('Failed to save settings:', error);
-      return false;
-    }
-  }
-);
-
-// Function to reset all settings to defaults
-export const resetSettingsAtom = atom(
-  null,
-  async (get, set) => {
-    try {
-      set(settingsAtom, defaultSettings);
-
-      await writeTextFile("settings.json", JSON.stringify(defaultSettings),{
-        baseDir: BaseDirectory.AppData,
-      });
-      return true;
-    } catch (error) {
-      console.error('Failed to reset settings:', error);
-      return false;
-    }
-  }
-);
+});

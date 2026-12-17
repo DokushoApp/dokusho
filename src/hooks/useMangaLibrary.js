@@ -1,12 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useAtom } from "jotai";
-import { libraryAtom, saveLibraryAtom } from "@/store/library.js";
-import { focusAtom } from "jotai-optics";
+import { mangaListAtom, saveLibraryAtom } from "@/store/library.js";
 import { useCallback } from "react";
 import { nanoid } from "nanoid";
-
-// Create a focused atom for the manga list for better performance
-const mangaListAtom = focusAtom(libraryAtom, optic => optic.prop("manga"));
+import { sameManga } from "@/lib/sameManga.js";
 
 /**
  * Custom hook for manga library operations
@@ -25,15 +22,12 @@ export function useMangaLibrary() {
   const addMangaToLibrary = useCallback(async (manga, categoryId) => {
     try {
       // Check if manga already exists
-      const existingManga = mangaList.find(m =>
-        (m.id === manga.id) ||
-        (m.source_id === manga.source_id && m.title === manga.title)
-      );
+      const existingManga = mangaList.find(m => sameManga(m, manga));
 
       if (existingManga) {
         // Update existing manga
         const updatedList = mangaList.map(m =>
-          m.id === existingManga.id
+          m === existingManga
             ? { ...m, category: categoryId, updated_at: new Date().toISOString() }
             : m
         );
@@ -76,13 +70,10 @@ export function useMangaLibrary() {
    */
   const updateMangaCategory = useCallback(async (manga, categoryId) => {
     try {
-      const mangaId = manga.id;
-
-      // Find manga in list
-      const mangaIndex = mangaList.findIndex(m => m.id === mangaId);
+      const mangaIndex = mangaList.findIndex(m => sameManga(m, manga));
 
       if (mangaIndex === -1) {
-        console.error(`Manga with id ${mangaId} not found`);
+        console.error(`Manga ${manga.source_id}:${manga.id} not found`);
         return false;
       }
 
@@ -115,7 +106,7 @@ export function useMangaLibrary() {
   const deleteMangaFromLibrary = useCallback(async (manga) => {
     try {
       // Remove from state
-      const updatedList = mangaList.filter(m => m.id !== manga.id);
+      const updatedList = mangaList.filter(m => !sameManga(m, manga));
       setMangaList(updatedList);
 
       // If it's a local manga, delete the files
@@ -139,14 +130,14 @@ export function useMangaLibrary() {
   }, [mangaList, setMangaList, saveLibrary]);
 
   /**
-   * Record the chapter and page being read (library entries only): drives progress, Continue reading and History.
-   * @param {Array} chapters - the readable chapters (no official-site-only ones), newest first
+   * Record the chapter and page being read (library entries only): drives Continue reading and the card's total.
+   * Which chapters are read lives in store/reads.js; `chapters_read` is only the pre-reads.json count, kept for seeding.
+   * @param {Array} chapters - one per chapter (versions merged), readable ones only
    * @param {number} page - 0-based page to resume at
    */
   const markChapterRead = useCallback(async (manga, chapter, chapters = [], page = 0) => {
-    const index = mangaList.findIndex(m => m.id === manga.id && m.source_id === manga.source_id);
+    const index = mangaList.findIndex(m => sameManga(m, manga));
     if (index === -1 || !chapter) return;
-    const pos = chapters.findIndex(c => c.id === chapter.id);
     const entry = mangaList[index];
     const updated = [...mangaList];
     updated[index] = {
@@ -156,13 +147,27 @@ export function useMangaLibrary() {
         title: chapter.title || '', page, at: new Date().toISOString(),
       },
       chapters_total: chapters.length || entry.chapters_total || 0,
-      chapters_read: pos === -1 ? entry.chapters_read || 0 : chapters.length - pos,
     };
     setMangaList(updated);
     await saveLibrary();
   }, [mangaList, setMangaList, saveLibrary]);
 
+  /** Mark or unmark a favourite. A series not in the library yet is added to `categoryId` first. */
+  const setFavourite = useCallback(async (manga, favourite, categoryId) => {
+    const now = new Date().toISOString();
+    const exists = mangaList.some(m => sameManga(m, manga));
+    setMangaList(exists
+      ? mangaList.map(m => sameManga(m, manga) ? {...m, favourite, updated_at: now} : m)
+      : [...mangaList, {
+          id: manga.id, title: manga.title, cover: manga.cover, category: categoryId, favourite,
+          progress: 0, last_read: null, path: manga.path || '', source_id: manga.source_id || 'local',
+          description: manga.description || '', created_at: now, updated_at: now,
+        }]);
+    await saveLibrary();
+  }, [mangaList, setMangaList, saveLibrary]);
+
   return {
+    setFavourite,
     addMangaToLibrary,
     updateMangaCategory,
     deleteMangaFromLibrary,
@@ -177,8 +182,5 @@ export function useMangaLibrary() {
  * @returns {boolean} True if manga is in library
  */
 export function isInLibrary(mangaList, manga) {
-  return mangaList.some(m =>
-    (m.id === manga.id) ||
-    (m.source_id === manga.source_id && m.title === manga.title)
-  );
+  return mangaList.some(m => sameManga(m, manga));
 }

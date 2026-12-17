@@ -16,6 +16,11 @@ pub async fn install_extension<R: Runtime>(app: AppHandle<R>, repo_url: String, 
 }
 
 #[tauri::command]
+pub async fn check_sites(urls: Vec<String>) -> Vec<service::SiteStatus> {
+    service::check_sites(urls).await
+}
+
+#[tauri::command]
 pub async fn remove_extension<R: Runtime>(app: AppHandle<R>, extension_id: String) -> Result<(), String> {
     service::remove_extension(app, &extension_id).await
 }

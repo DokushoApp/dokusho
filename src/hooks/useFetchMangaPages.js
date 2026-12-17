@@ -27,7 +27,7 @@ const useFetchMangaPages = (manga, chapter) => {
     setError(null);
     const request = manga.source_id === 'local'
       ? localPages(manga.path)
-      : callSource(manga.source_id, 'getPages', chapter.id).then(urls => urls.map(u => imageUrl(manga.source_id, u)));
+      : callSource(manga.source_id, 'getPages', chapter.id, manga.id).then(urls => urls.map(u => imageUrl(manga.source_id, u)));
     request
       .then(urls => !cancelled && setPages({pages: urls}))
       .catch(err => !cancelled && setError(String(err)))

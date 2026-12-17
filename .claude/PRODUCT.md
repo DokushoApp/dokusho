@@ -15,7 +15,7 @@ Avid manga readers with large libraries. They follow many ongoing series across 
 Dokusho (読書, "reading") is a desktop manga reader: one library for local folders/CBZ files and installable online sources, plus a reader that stays out of the way. Success is opening the app, finding the next chapter of any series in seconds, and reading without the UI getting in the way at any window size.
 
 ## Positioning
-A native, lightweight desktop reader with Tachiyomi-style installable sources: anyone can publish a source repo (`index.json` + sandboxed JS plugin) and the app picks it up with no app update.
+A native, lightweight desktop reader with Tachiyomi-style installable sources: anyone can publish a source repo (`index.json` + sandboxed JS plugin) and the app picks it up with no app update. WASM source repos (`.aix` packages) work too, which opens the existing `.aix` community catalogues.
 
 ## Operating Context
 - Daily reading sessions, often at night; window sizes from full screen down to a narrow split view.
@@ -25,7 +25,7 @@ A native, lightweight desktop reader with Tachiyomi-style installable sources: a
 
 ## Capabilities and Constraints
 - Stack: Tauri 2, React 18, Tailwind v4, shadcn/ui (Radix), jotai, lucide icons. Keep these.
-- Sources run sandboxed in Rust (QuickJS); remote images load via `dokusho-img://` proxy. Strict CSP: no remote fonts, scripts or images outside the proxy — fonts must be bundled locally.
+- Sources run sandboxed in Rust (QuickJS for JS plugins, wasmer for WASM sources); remote images load via `dokusho-img://` proxy. Strict CSP: no remote fonts, scripts or images outside the proxy — fonts must be bundled locally.
 - Screens: Library, Browse, History (stub), Manga details, Reader, Settings (General, Library, Reader, Extension, About).
 - Themes: light and dark, equal citizens, following the OS by default.
 

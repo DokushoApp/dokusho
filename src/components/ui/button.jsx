@@ -10,7 +10,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground hover:bg-primary/88",
+          "bg-primary text-primary-foreground hover:bg-[color-mix(in_oklab,var(--primary)_82%,var(--shu))]",
         destructive:
           "border border-destructive/40 text-destructive hover:bg-destructive/10",
         outline:
@@ -35,21 +35,23 @@ const buttonVariants = cva(
   }
 )
 
-function Button({
+// forwardRef: on React 18 a Radix trigger (`asChild`) needs the button's DOM node to open and position its menu.
+const Button = React.forwardRef(function Button({
   className,
   variant,
   size,
   asChild = false,
   ...props
-}) {
+}, ref) {
   const Comp = asChild ? Slot : "button"
 
   return (
     <Comp
+      ref={ref}
       data-slot="button"
       className={cn(buttonVariants({ variant, size, className }))}
       {...props} />
   );
-}
+})
 
 export { Button, buttonVariants }

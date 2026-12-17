@@ -38,11 +38,11 @@ Download the latest release for your platform:
 
 | Platform | Download |
 |----------|----------|
-| Windows | [Dokusho_0.1.1_x64.msi](https://github.com/uday-samsani/dokusho/releases/download/v0.1.1/Dokusho_0.1.1_x64.msi) |
-| macOS | [Dokusho_0.1.1_universal.dmg](https://github.com/uday-samsani/dokusho/releases/download/v0.1.1/Dokusho_0.1.1_universal.dmg) |
-| Linux | [dokusho_0.1.1_amd64.deb](https://github.com/uday-samsani/dokusho/releases/download/v0.1.1/dokusho_0.1.1_amd64.deb) |
+| Windows | [Dokusho_0.1.1_x64.msi](https://github.com/DokushoApp/dokusho/releases/download/v0.1.1/Dokusho_0.1.1_x64.msi) |
+| macOS | [Dokusho_0.1.1_universal.dmg](https://github.com/DokushoApp/dokusho/releases/download/v0.1.1/Dokusho_0.1.1_universal.dmg) |
+| Linux | [dokusho_0.1.1_amd64.deb](https://github.com/DokushoApp/dokusho/releases/download/v0.1.1/dokusho_0.1.1_amd64.deb) |
 
-For all available downloads and older versions, visit the [releases page](https://github.com/uday-samsani/dokusho/releases).
+For all available downloads and older versions, visit the [releases page](https://github.com/DokushoApp/dokusho/releases).
 
 ### Building from Source
 
@@ -56,7 +56,7 @@ For all available downloads and older versions, visit the [releases page](https:
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/uday-samsani/dokusho.git
+   git clone https://github.com/DokushoApp/dokusho.git
    cd dokusho
    ```
 
@@ -124,7 +124,7 @@ We welcome contributions to Dokusho! Please check our [Contributing Guide](CONTR
 
 ## 🐛 Issue Reporting
 
-If you encounter any bugs or issues, please [create an issue](https://github.com/uday-samsani/dokusho/issues/new) with the following information:
+If you encounter any bugs or issues, please [create an issue](https://github.com/DokushoApp/dokusho/issues/new) with the following information:
 - Detailed description of the problem
 - Steps to reproduce
 - Expected behavior
@@ -134,9 +134,9 @@ If you encounter any bugs or issues, please [create an issue](https://github.com
 ## 🔗 Links
 
 - [Official Website](https://dokusho.app)
-- [GitHub Repository](https://github.com/uday-samsani/dokusho)
-- [Issue Tracker](https://github.com/uday-samsani/dokusho/issues)
-- [Release Notes](https://github.com/uday-samsani/dokusho/releases)
+- [GitHub Repository](https://github.com/DokushoApp/dokusho)
+- [Issue Tracker](https://github.com/DokushoApp/dokusho/issues)
+- [Release Notes](https://github.com/DokushoApp/dokusho/releases)
 - [Download Page](https://dokusho.app/download)
 
 ## 📄 License

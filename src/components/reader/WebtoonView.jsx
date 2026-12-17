@@ -1,7 +1,7 @@
 import React, {useRef} from 'react';
 
 /** Vertical strip: reports the page at the middle of the window; opens at `startPage`. `children` ends the strip. */
-const WebtoonView = ({pages, startPage, zoom, scrollRef, onPage, onClick, children}) => {
+const WebtoonView = ({pages, startPage, zoom, width = '720', gap = false, pageStyle, scrollRef, onPage, onClick, children}) => {
   const start = useRef(startPage).current; // the page it opened at; later scrolling doesn't move it
   const loadedAbove = useRef(0);
 
@@ -23,11 +23,12 @@ const WebtoonView = ({pages, startPage, zoom, scrollRef, onPage, onClick, childr
 
   return (
     <div ref={scrollRef} onScroll={onScroll} onClick={onClick} className="no-scrollbar relative h-full overflow-y-auto">
-      <div className="mx-auto" style={{width: `min(100%, ${720 * zoom}px)`}}>
+      <div className={gap ? 'mx-auto flex flex-col gap-4' : 'mx-auto'}
+           style={{width: width === 'full' ? `${100 * zoom}%` : `min(100%, ${Number(width) * zoom}px)`}}>
         {pages.map((src, i) => (
           <img key={i} src={src} alt={`Page ${i + 1}`} draggable={false}
                loading={i <= start + 1 ? 'eager' : 'lazy'}
-               onLoad={(e) => onLoad(e, i)} onError={(e) => onLoad(e, i)}
+               onLoad={(e) => onLoad(e, i)} onError={(e) => onLoad(e, i)} style={pageStyle}
                // placeholder height until loaded, so lazy pages below the window don't all load at once
                className="block min-h-[60vh] w-full select-none data-loaded:min-h-0"/>
         ))}

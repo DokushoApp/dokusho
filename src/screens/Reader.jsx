@@ -1,10 +1,27 @@
-import React from 'react';
+import React, {useEffect} from 'react';
 import {useLocation, useNavigate} from 'react-router';
 import {Button} from '@/components/ui/button.jsx';
 import MangaReader from '@/components/reader/MangaReader.jsx';
 import useFetchMangaPages from "@/hooks/useFetchMangaPages.js";
 import useFetchMangaChapters from "@/hooks/useFetchMangaChapters";
 import {useMangaLibrary} from "@/hooks/useMangaLibrary.js";
+import {useAtomValue, useSetAtom} from 'jotai';
+import {recordReadAtom} from '@/store/history.js';
+import {markReadAtom, readsAtom, readsOf} from '@/store/reads.js';
+import {chapterRows, readKey} from '@/lib/chapters.js';
+import useFetchMangaDetails from "@/hooks/useFetchMangaDetails.js";
+import {useSeriesReaderPrefs} from "@/hooks/useReaderPrefs.js";
+import {modeFromDetails, modeFromPages, pickMode} from "@/lib/readingMode.js";
+
+// Natural sizes of the first pages; a page that fails or takes over 5s counts as unknown.
+const pageSizes = (urls) => Promise.all(urls.map(url => new Promise(resolve => {
+  const img = new Image();
+  const done = (size) => { clearTimeout(timer); resolve(size); };
+  const timer = setTimeout(() => done({width: 0, height: 0}), 5000);
+  img.onload = () => done({width: img.naturalWidth, height: img.naturalHeight});
+  img.onerror = () => done({width: 0, height: 0});
+  img.src = url;
+})));
 
 const Notice = ({title, children}) => (
   <div className="flex h-screen w-screen animate-screen-in flex-col items-center justify-center gap-3 bg-background px-6 text-center">
@@ -20,10 +37,27 @@ const Reader = () => {
   const {pages, loading, error, retry} = useFetchMangaPages(manga, chapter);
   const {chapters, loading: chaptersLoading} = useFetchMangaChapters(manga);
   const {markChapterRead} = useMangaLibrary();
+  const recordRead = useSetAtom(recordReadAtom);
+  const markRead = useSetAtom(markReadAtom);
+  const preferred = readsOf(useAtomValue(readsAtom), manga)?.group;
+  const prefs = useSeriesReaderPrefs(manga);
+  const {data: details, loading: detailsLoading} = useFetchMangaDetails(manga);
+
+  // First visit to a series without a chosen mode: detect it once and keep it (see pickMode for the order).
+  useEffect(() => {
+    if (!manga || prefs.known || loading || detailsLoading || pages.pages.length === 0) return;
+    const hint = modeFromDetails({...manga, ...details});
+    if (hint?.mode === 'webtoon') return prefs.setDetected(hint);
+    let cancelled = false;
+    pageSizes(pages.pages.slice(0, 4)).then(sizes => !cancelled && prefs.setDetected(pickMode(hint, modeFromPages(sizes)) ?? undefined));
+    return () => { cancelled = true; };
+  }, [manga, prefs.known, loading, detailsLoading, pages, details]);
 
   // Official-site-only chapters can't be read here: skip them in navigation and progress. Newest first.
   const readable = chapters.filter(c => !c.externalUrl);
-  const at = readable.findIndex(c => c.id === chapter?.id);
+  // Next/previous step over chapters, not versions: another group's copy of this chapter isn't "next".
+  const rows = chapterRows(readable, preferred).map(r => r.chapter);
+  const at = chapter ? rows.findIndex(c => readKey(c) === readKey(chapter)) : -1;
   const back = () => navigate(-1);
   const open = (c) => navigate('/reader', {state: {manga, chapter: c}, replace: true});
 
@@ -51,6 +85,13 @@ const Reader = () => {
   if (pages.pages.length === 0) {
     return <Notice title="This chapter has no pages"><Button variant="outline" onClick={back}>Back</Button></Notice>;
   }
+  if (!prefs.known) {
+    return (
+      <div className="flex h-screen w-screen items-center justify-center bg-background text-sm text-dim">
+        Opening chapter…
+      </div>
+    );
+  }
 
   return (
     <div className="h-screen w-screen animate-screen-in">
@@ -59,12 +100,17 @@ const Reader = () => {
         pages={pages.pages}
         manga={manga}
         chapter={chapter}
-        initialPage={chapter.page ?? 0} // Continue passes last_read, which carries the saved page
-        prevChapter={at === -1 ? null : readable[at + 1] ?? null}
-        nextChapter={at > 0 ? readable[at - 1] : null}
+        prefs={prefs}
+        initialPage={chapter.page ?? 0} // Continue and History pass the saved chapter, which carries its page
+        prevChapter={at === -1 ? null : rows[at + 1] ?? null}
+        nextChapter={at > 0 ? rows[at - 1] : null}
         onOpenChapter={open}
         onClose={back}
-        onProgress={(page) => markChapterRead(manga, chapter, readable, page)}
+        onProgress={(page) => {
+          markChapterRead(manga, chapter, rows, page);
+          recordRead({manga, chapter, page});
+          if (page >= pages.pages.length - 1) markRead({manga, keys: [readKey(chapter)], read: true}); // reached the end
+        }}
       />
     </div>
   );

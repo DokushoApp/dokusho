@@ -14,7 +14,7 @@ const ExtensionEmptyState = () => {
         <p className="max-w-md text-sm text-muted-foreground">
           Sources bring in manga from sites like MangaDex. Install one from a repo and it shows up here, no app update needed.
         </p>
-        <Button className="mt-2" onClick={() => navigate('/settings', {state: {tab: 'extension'}})}>Add a source</Button>
+        <Button className="mt-2" onClick={() => navigate('/settings', {state: {tab: 'sources'}})}>Add a source</Button>
       </div>
     </Screen>
   );

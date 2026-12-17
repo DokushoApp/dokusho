@@ -1,7 +1,8 @@
 import React from "react";
 import {cn} from "@/lib/utils";
 
-/** Text tabs over a hairline; the active one is underlined in shu. Scrolls sideways when narrow. */
+/** Sections of one screen (Browse modes, Settings pages): text tabs over a hairline, the active one underlined
+ *  in shu. Scrolls sideways when narrow. Library shelves are filters, not sections: they use ShelfChips. */
 const UnderlineTabs = ({items, value, onChange, label}) => (
   <div role="tablist" aria-label={label} className="no-scrollbar flex gap-6 overflow-x-auto border-b">
     {items.map(item => {

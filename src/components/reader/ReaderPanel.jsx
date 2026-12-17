@@ -17,8 +17,12 @@ const shortcuts = (rtl) => [
   ['Esc', 'Leave the reader'],
 ];
 
-/** Settings or shortcuts, over the page edge so the page stays visible and live (not a dialog). */
-const ReaderPanel = ({kind, rtl, onKind, onClose}) => (
+const DETECTED_BY = {source: 'the source', tags: 'its tags', pages: 'its page shapes'};
+const MODE_NAMES = {'right-to-left': 'Right to left', 'left-to-right': 'Left to right', webtoon: 'Webtoon'};
+
+/** Settings or shortcuts, over the page edge so the page stays visible and live (not a dialog).
+ *  Settings edit this series only (`prefs` from useSeriesReaderPrefs); Settings → Reader holds the defaults. */
+const ReaderPanel = ({kind, rtl, prefs, series, onKind, onClose}) => (
   <section aria-label={kind === 'help' ? 'Shortcuts' : 'Reader settings'}
            className="absolute top-16 right-3 z-30 max-h-[calc(100%-5rem)] w-80 max-w-[calc(100%-1.5rem)] overflow-y-auto rounded-md border bg-popover px-4 pb-4 text-popover-foreground shadow-md animate-in fade-in-0 zoom-in-95 slide-in-from-top-2">
     <header className="flex items-center justify-between pt-2">
@@ -40,7 +44,14 @@ const ReaderPanel = ({kind, rtl, onKind, onClose}) => (
       </>
     ) : (
       <>
-        <ReaderSettings/>
+        <p className="text-meta text-muted-foreground">
+          For {series} only.
+          {prefs.detected && prefs.mode === prefs.detected && ` ${MODE_NAMES[prefs.detected]} was picked from ${DETECTED_BY[prefs.detectedBy] ?? 'the series'}.`}
+        </p>
+        {prefs.custom && (
+          <Button onClick={prefs.reset} size="sm" variant="link" className="h-auto px-0 py-1">Reset this series</Button>
+        )}
+        <ReaderSettings prefs={prefs}/>
         <Button onClick={() => onKind('help')} size="sm" variant="ghost" className="mt-3 -ml-2.5">Shortcuts <Key>?</Key></Button>
       </>
     )}

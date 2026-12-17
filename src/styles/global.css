@@ -1,9 +1,50 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "@fontsource/zen-kaku-gothic-new/latin-400.css";
-@import "@fontsource/zen-kaku-gothic-new/latin-500.css";
-@import "@fontsource/zen-kaku-gothic-new/latin-700.css";
-@import "@fontsource/zen-kaku-gothic-new/latin-900.css";
+
+/* Zen Kaku Gothic New, declared here (not via @fontsource's CSS) to balance its line box. The font says
+   ascent 1160 / descent 288 (of 1000), which centres the box 0.086em above the capitals: every label sat
+   ~1px low beside its icon. 1074 / 374 keeps the same total height (no spacing change) and puts the box
+   centre on the cap-height centre (700 / 2). Measured from the font's hhea and OS/2 tables. */
+@font-face {
+    font-family: "Zen Kaku Gothic New";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("../../node_modules/@fontsource/zen-kaku-gothic-new/files/zen-kaku-gothic-new-latin-400-normal.woff2") format("woff2"),
+         url("../../node_modules/@fontsource/zen-kaku-gothic-new/files/zen-kaku-gothic-new-latin-400-normal.woff") format("woff");
+    ascent-override: 107.4%;
+    descent-override: 37.4%;
+}
+@font-face {
+    font-family: "Zen Kaku Gothic New";
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url("../../node_modules/@fontsource/zen-kaku-gothic-new/files/zen-kaku-gothic-new-latin-500-normal.woff2") format("woff2"),
+         url("../../node_modules/@fontsource/zen-kaku-gothic-new/files/zen-kaku-gothic-new-latin-500-normal.woff") format("woff");
+    ascent-override: 107.4%;
+    descent-override: 37.4%;
+}
+@font-face {
+    font-family: "Zen Kaku Gothic New";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("../../node_modules/@fontsource/zen-kaku-gothic-new/files/zen-kaku-gothic-new-latin-700-normal.woff2") format("woff2"),
+         url("../../node_modules/@fontsource/zen-kaku-gothic-new/files/zen-kaku-gothic-new-latin-700-normal.woff") format("woff");
+    ascent-override: 107.4%;
+    descent-override: 37.4%;
+}
+@font-face {
+    font-family: "Zen Kaku Gothic New";
+    font-style: normal;
+    font-weight: 900;
+    font-display: swap;
+    src: url("../../node_modules/@fontsource/zen-kaku-gothic-new/files/zen-kaku-gothic-new-latin-900-normal.woff2") format("woff2"),
+         url("../../node_modules/@fontsource/zen-kaku-gothic-new/files/zen-kaku-gothic-new-latin-900-normal.woff") format("woff");
+    ascent-override: 107.4%;
+    descent-override: 37.4%;
+}
 
 @custom-variant dark (&:is(.dark *));
 
@@ -13,31 +54,32 @@
 /* Light: pale paper with lacquer ink */
 :root {
     --radius: 0.5rem;
+    /* Lacquer light, as lib/themes.js derives it (Base.jsx / theme-boot.js apply the chosen theme over these) */
     --background: #F6F5F2;
     --foreground: #171412;
     --card: #FFFFFF;
     --card-foreground: #171412;
-    --popover: #FFFFFF;
+    --popover: #f7f7f7;
     --popover-foreground: #171412;
-    --primary: #171412;
-    --primary-foreground: #F6F5F2;
-    --secondary: #ECE9E4;
+    --primary: #f1ddd6;
+    --primary-foreground: #8b3c26;
+    --secondary: #e4e3e0;
     --secondary-foreground: #171412;
-    --muted: #ECE9E4;
-    --muted-foreground: #69625B;
-    --dim: #736C64;
-    --accent: #ECE9E4;
+    --muted: #e4e3e0;
+    --muted-foreground: #5F5851;
+    --dim: #706963;
+    --accent: #e4e3e0;
     --accent-foreground: #171412;
-    --destructive: #B8341D;
-    --border: #E3DFD9;
-    --input: #D8D3CC;
-    /* icon orange #D25837 darkened at the same hue to pass 4.5:1 as text on paper */
+    --destructive: #C42B2B;
+    --border: #d5d4d1;
+    --input: #7d7a78;
     --ring: #BD4A2B;
     --shu: #BD4A2B;
+    --shu-foreground: #ffffff;
     --sidebar: var(--background);
     --sidebar-foreground: var(--muted-foreground);
-    --sidebar-primary: var(--foreground);
-    --sidebar-primary-foreground: var(--background);
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
     --sidebar-accent: var(--card);
     --sidebar-accent-foreground: var(--foreground);
     --sidebar-border: var(--border);
@@ -46,27 +88,37 @@
 
 /* Dark: black lacquer, the lead theme */
 .dark {
+    /* Lacquer dark, as lib/themes.js derives it */
     --background: #0E0C0B;
     --foreground: #EDE7DF;
     --card: #161311;
     --card-foreground: #EDE7DF;
-    --popover: #1A1715;
+    --popover: #1b1816;
     --popover-foreground: #EDE7DF;
-    --primary: #EDE7DF;
-    --primary-foreground: #0E0C0B;
-    --secondary: #1F1B18;
+    --primary: #301b15;
+    --primary-foreground: #e39b84;
+    --secondary: #1a1816;
     --secondary-foreground: #EDE7DF;
-    --muted: #1F1B18;
+    --muted: #1a1816;
     --muted-foreground: #A39B91;
-    --dim: #857D75;
-    --accent: #1F1B18;
+    --dim: #8f887f;
+    --accent: #1a1816;
     --accent-foreground: #EDE7DF;
-    --destructive: #E8553A;
-    --border: #2A2522;
-    --input: #342E2A;
-    /* icon orange, sampled from the app icon; 4.82:1 on the ground */
+    --destructive: #FF6B5E;
+    --border: #252321;
+    --input: #736f6b;
     --ring: #D25837;
     --shu: #D25837;
+    --shu-foreground: #0E0C0B;
+}
+
+/* Motion (DESIGN.md → Interaction → Motion): one curve, three speeds. Quick 150ms = hover/press colours and
+   controls; base 200ms = menus, tooltips, screens, tools, chips; slow 300ms = dialogs, sheets, cover zoom, progress.
+   Every transition-* utility without a duration gets quick + the curve; ease-out is the curve too. */
+@theme {
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --default-transition-duration: 150ms;
+    --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @theme inline {
@@ -102,6 +154,7 @@
     --color-input: var(--input);
     --color-ring: var(--ring);
     --color-shu: var(--shu);
+    --color-shu-foreground: var(--shu-foreground);
     --color-sidebar: var(--sidebar);
     --color-sidebar-foreground: var(--sidebar-foreground);
     --color-sidebar-primary: var(--sidebar-primary);
@@ -136,23 +189,75 @@
     }
     * {
         scrollbar-width: thin;
-        scrollbar-color: var(--border) transparent;
+        scrollbar-color: var(--input) transparent;
     }
     /* WebKit (macOS/Linux webview) without scrollbar-color: same thin token bar */
     @supports not (scrollbar-color: auto) {
         ::-webkit-scrollbar { width: 8px; height: 8px; background: transparent; }
-        ::-webkit-scrollbar-thumb { background: var(--border); border: 2px solid transparent; border-radius: 9999px; background-clip: padding-box; }
-        ::-webkit-scrollbar-thumb:hover { background-color: var(--input); }
+        ::-webkit-scrollbar-thumb { background: var(--input); border: 2px solid transparent; border-radius: 9999px; background-clip: padding-box; }
+        ::-webkit-scrollbar-thumb:hover { background-color: var(--muted-foreground); }
         ::-webkit-scrollbar-corner { background: transparent; }
     }
 }
 
+/* Frosted glass (macOS vibrancy, Settings → General): the window is transparent and the system blurs the desktop
+   behind it (its light/dark follows the app's mode, Base.jsx setTheme); the sidebar lets more through than the content ground, which stays solid enough for text. The reader
+   has its own solid ground. */
+/* Window chrome (DESIGN.md → Window chrome). The frame (top strip + sidebar, `.chrome`) is one material: a solid
+   frame tone, or with frosted glass the ground at 60% over the system blur. The page is frosted too, at 80%. */
+:root {
+    --chrome: color-mix(in oklab, var(--foreground) 4%, var(--background));
+    --toggle-x: 16px;   /* sidebar toggle in the top strip */
+    --toggle-end: 52px; /* where the strip's slot may start, at the earliest */
+    --titlebar: 0px;    /* room the reader keeps for the window buttons */
+}
+/* macOS window buttons sit in the strip (centred by src-tauri/src/window_buttons.rs, 20px in); none in full screen. */
+html.mac:not(.fullscreen) { --toggle-x: 92px; --toggle-end: 128px; --titlebar: 40px; }
+.chrome { background: var(--chrome); }
+html.glass .chrome { background: color-mix(in srgb, var(--background) 60%, transparent); }
+/* The page: solid, or with glass the ground at 80% (frosted, but text stays crisp). */
+.page-ground { background: var(--background); }
+html.glass .page-ground { background: color-mix(in srgb, var(--background) 80%, transparent); }
+/* Sticky bars on the page: solid like it, or with glass no colour of their own, only a blur of what passes under
+   them, so a bar never reads as a band (any tint stacked on a translucent ground would). */
+.page-bar { background: var(--background); }
+html.glass .page-bar { background: transparent; backdrop-filter: blur(24px) saturate(1.3); }
+html.glass body { background: transparent; }
+html.glass :is([data-slot="context-menu-content"], [data-slot="context-menu-sub-content"], [data-slot="dropdown-menu-content"], [data-slot="dropdown-menu-sub-content"], [data-slot="select-content"]) {
+    background: color-mix(in srgb, var(--popover) 80%, transparent);
+    backdrop-filter: blur(24px) saturate(1.6);
+}
+
 /* Screen change: the incoming screen fades in and rises 6px (DESIGN.md → Interaction → Motion) */
+/* tw-animate enter/exit (menus, popovers, tooltips, dialogs): base speed and the curve unless a duration-* says otherwise */
+@layer base {
+    .animate-in, .animate-out {
+        --tw-duration: 200ms;
+        --tw-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+}
+
 @keyframes screen-in {
     from { opacity: 0; transform: translateY(6px); }
 }
 
+/* Favourite: the heart fills with a short pop (DESIGN.md → Manga details) */
+@keyframes heart-pop {
+    40% { transform: scale(1.28); }
+}
+
+/* Chapter toolbar: an opened tool's controls slide in from the right */
+@keyframes tool-in {
+    from { opacity: 0; transform: translateX(12px); }
+}
+
 @layer utilities {
+    .animate-tool-in {
+        animation: tool-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .animate-heart-pop {
+        animation: heart-pop 300ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
     .animate-screen-in {
         animation: screen-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }

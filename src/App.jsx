@@ -1,4 +1,5 @@
-import React from "react";
+import React, {useEffect} from "react";
+import {getCurrentWindow} from "@tauri-apps/api/window";
 import {BrowserRouter, Routes, Route} from "react-router";
 import {Provider} from "jotai";
 import Library from '@/screens/Library.jsx';
@@ -8,9 +9,26 @@ import Settings from "@/screens/Settings.jsx";
 import Reader from "@/screens/Reader.jsx";
 import Manga from "@/screens/MangaDetails.jsx"; // Import the new Manga screen
 import Base from "@/components/base/Base.jsx";
+import {IS_MAC} from "@/lib/utils";
 
+
+/** macOS: html.mac / html.fullscreen drive --titlebar and --toggle-x (global.css): no window buttons in full screen. */
+function useTitlebar() {
+  useEffect(() => {
+    if (!IS_MAC) return;
+    const root = document.documentElement;
+    root.classList.add('mac');
+    let win;
+    try { win = getCurrentWindow(); } catch { return; } // plain browser
+    const check = () => win.isFullscreen().then(full => root.classList.toggle('fullscreen', full)).catch(() => {});
+    check();
+    const stop = win.onResized(check);
+    return () => { stop.then(f => f()).catch(() => {}); };
+  }, []);
+}
 
 export function App() {
+  useTitlebar();
   return (
     <Provider>
       <BrowserRouter>
