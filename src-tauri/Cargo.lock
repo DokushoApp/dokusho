@@ -1670,7 +1670,7 @@ dependencies = [
 
 [[package]]
 name = "dokusho"
-version = "0.2.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "boa_engine",
