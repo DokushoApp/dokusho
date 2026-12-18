@@ -1,4 +1,5 @@
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
+import {logEvent} from '@/lib/events.js';
 import {useLocation, useNavigate} from 'react-router';
 import {useAtomValue, useSetAtom} from 'jotai';
 import {ChevronLeft} from 'lucide-react';
@@ -13,6 +14,7 @@ import {sameManga} from "@/lib/sameManga.js";
 import {chapterRows, readKey, sortRows} from "@/lib/chapters.js";
 import {categoriesAtom, settingsAtom} from "@/store/settings.js";
 import {extensionsAtom} from "@/store/extensions.js";
+import {cancelDownload, downloadChapters, removeDownloadsAtom, useDownloadState} from "@/store/downloads.js";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from '@/components/ui/dialog';
 import {imageUrl, openExternal} from "@/lib/sources";
 import {Button} from '@/components/ui/button';
@@ -23,7 +25,6 @@ import Info from "@/components/details/Info.jsx";
 import ChapterList from "@/components/details/ChapterList.jsx";
 import MigrateDialog from "@/components/details/MigrateDialog.jsx";
 import {languageName} from "@/components/settings/ExtensionSettings.jsx";
-import {cn} from "@/lib/utils";
 
 const NO_READS = new Set();
 
@@ -48,7 +49,7 @@ const MangaDetails = () => {
   const navigate = useNavigate();
   const categories = useAtomValue(categoriesAtom);
   const mangaList = useAtomValue(mangaListAtom);
-  const {addMangaToLibrary, updateMangaCategory, deleteMangaFromLibrary, setFavourite} = useMangaLibrary();
+  const {addMangaToLibrary, deleteMangaFromLibrary, setFavourite} = useMangaLibrary();
   const {default_category: defaultShelf, show_favourites: showFavourites} = useAtomValue(settingsAtom);
   const extensions = useAtomValue(extensionsAtom);
   const history = useAtomValue(historyAtom);
@@ -57,8 +58,6 @@ const MangaDetails = () => {
   const preferGroup = useSetAtom(preferGroupAtom);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [migrating, setMigrating] = useState(false);
-  const titleRef = useRef(null);
-  const [titleHidden, setTitleHidden] = useState(false);
 
   const passed = state?.manga;
   // Prefer the library entry: it carries the shelf and favourite.
@@ -73,19 +72,16 @@ const MangaDetails = () => {
   const readable = useMemo(() => chapters.filter(c => !c.externalUrl), [chapters]);
   const rows = useMemo(() => chapterRows(readable, marks?.group), [readable, marks?.group]);
 
+  useEffect(() => { if (manga) logEvent("opened", manga); }, [manga?.source_id, manga?.id]);
+
   // Before reads.json, progress was a count of the oldest chapters read: turn it into read marks once.
   useEffect(() => {
     if (marks || !entry?.chapters_read || rows.length === 0) return;
     markRead({manga: entry, keys: rows.slice(-entry.chapters_read).map(r => r.key), read: true});
   }, [marks, entry, rows]);
 
-  useEffect(() => {
-    const el = titleRef.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(([e]) => setTitleHidden(!e.isIntersecting), {rootMargin: '-48px 0px 0px 0px'});
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [manga?.id]);
+  const downloadState = useDownloadState(manga);
+  const removeDownloads = useSetAtom(removeDownloadsAtom);
 
   if (!manga) {
     return (
@@ -110,29 +106,27 @@ const MangaDetails = () => {
   const readCount = rows.filter(r => read.has(r.key)).length;
   const newest = rows.reduce((best, r) => (r.chapter.date && (!best || r.chapter.date > best.date) ? r.chapter : best), null);
   const language = extension?.lang && extension.lang !== 'multi' ? languageName(extension.lang) : null;
+  const onDownload = (list, action) => action === 'add' ? downloadChapters(manga, list)
+    : action === 'cancel' ? Promise.all(list.map(c => cancelDownload(manga, c)))
+    : removeDownloads({manga, chapters: list});
   const people = [...new Set([...(details?.authors ?? []), ...(details?.artists ?? [])])].join(', ');
   // Removing a local series also deletes its files, so that one asks first.
   const remove = () => manga.source_id === 'local' ? setConfirmRemove(true) : deleteMangaFromLibrary(entry);
 
   return (
     <Screen className="gap-8">
-      {/* Back and the series title live in the window's top strip; the title fades in once the page title has
-          scrolled away. */}
+      {/* Back and the series title live in the window's top strip from the start (Interaction → Scrolling). */}
       <TopBar>
         <Button variant="ghost" size="sm" onClick={() => navigate(-1)} className="h-7 gap-1 pr-2.5 pl-1.5 text-muted-foreground">
           <ChevronLeft/>Back
         </Button>
-        <span aria-hidden={!titleHidden}
-              className={cn("min-w-0 truncate font-bold transition-[opacity,translate] duration-200", titleHidden ? "opacity-100" : "translate-y-1 opacity-0")}>
-          {title}
-        </span>
+        <span className="min-w-0 truncate font-bold">{title}</span>
       </TopBar>
 
       {/* One ground for the whole page: no cover-tinted band, no boxes. */}
       <section className="mx-auto flex w-full max-w-6xl flex-col gap-6 pb-2 @lg:flex-row @3xl:gap-8">
         <Cover src={cover && imageUrl(manga.source_id, cover)}/>
         <Info
-          ref={titleRef}
           origin={[sourceName, language].filter(Boolean).join(' · ')}
           title={title}
           authors={people}
@@ -147,11 +141,11 @@ const MangaDetails = () => {
           onRead={() => target.chapter && open(target.chapter)}
           categories={categories}
           shelfId={entry?.category}
-          onShelf={(id) => entry ? updateMangaCategory(manga, id) : addMangaToLibrary(manga, id)}
+          onShelf={(id) => addMangaToLibrary(manga, id)}
           onAdd={() => addMangaToLibrary({...manga, cover}, defaultShelf)}
           onRemove={remove}
           favourite={Boolean(entry?.favourite)}
-          // Favourites follow Settings → General → Favourites tab: no tab, no heart.
+          // Favourites follow Settings → Library → Favourites tab: no tab, no heart.
           onFavourite={showFavourites ? () => setFavourite({...manga, cover}, !entry?.favourite, defaultShelf) : null}
           siteUrl={siteUrl}
           onOpenSite={() => openExternal(siteUrl)}
@@ -177,6 +171,8 @@ const MangaDetails = () => {
           onMark={(keys, value) => markRead({manga, keys, read: value})}
           onPreferGroup={(group) => preferGroup({manga, group})}
           onOpenUrl={openExternal}
+          downloadState={downloadState}
+          onDownload={manga.source_id === 'local' ? null : onDownload}
         />
       </div>
 

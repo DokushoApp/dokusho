@@ -18,7 +18,7 @@ const summary = (rows) => {
   return `${rows.length} ${rows.length === 1 ? 'chapter' : 'chapters'}${Number.isFinite(top) ? `, up to Ch. ${top}` : ''}`;
 };
 
-const Thumb = ({m}) => (
+export const Thumb = ({m}) => (
   <div className="aspect-[2/3] w-10 shrink-0 overflow-hidden rounded-[4px] bg-muted">
     {m.cover && <img src={imageUrl(m.source_id, m.cover)} alt="" loading="lazy" className="size-full object-cover"
                      onError={e => { e.currentTarget.style.visibility = 'hidden'; }}/>}

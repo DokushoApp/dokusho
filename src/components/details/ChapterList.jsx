@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useRef, useState} from "react";
-import {ArrowDownWideNarrow, ArrowUpNarrowWide, Check, CheckCheck, ChevronDown, ExternalLink, Search, SquareCheck, SquareMinus} from "lucide-react";
+import {ArrowDownToLine, ArrowDownWideNarrow, ArrowUpNarrowWide, Check, CheckCheck, ChevronDown, Download, ExternalLink, Search, SquareCheck, SquareMinus} from "lucide-react";
 import {Tooltip, TooltipContent, TooltipTrigger} from "@/components/ui/tooltip";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/context-menu";
 import {chapterRows, filterRows, groups as groupsOf, previousKeys, readKey, sortRows} from "@/lib/chapters.js";
 import {cn} from "@/lib/utils";
-import useStuck from "@/hooks/useStuck.js";
+import StickyBar from "@/components/base/StickyBar.jsx";
 
 /** Lucide's double check with a strike through it: "mark as unread". */
 const CheckCheckOff = (props) => (
@@ -48,7 +48,19 @@ const versionLabel = (c) => [c.scanlator || 'Unknown group', dateLabel(c.date)].
  * right-click a row (or a selection) for read marks, versions and the source link.
  * `read` = Set of read keys (lib/chapters.js); `onMark(keys, read)`; `onPreferGroup(group | '')`.
  */
-const ChapterList = ({chapters, loading, error, sortable, read, lastRead, preferredGroup, onRead, onMark, onPreferGroup, onOpenUrl}) => {
+/** A quiet mark beside the read tick: downloaded, waiting, n of total, or failed (the reason in a tooltip). */
+const DownloadMark = ({state}) => {
+  if (!state) return null;
+  if (state.status === 'done') return <ArrowDownToLine aria-label="Downloaded" className="size-4 shrink-0 text-dim"/>;
+  if (state.status === 'failed') return <span title={state.error} className="shrink-0 text-xs text-destructive">Download failed</span>;
+  return (
+    <span className="shrink-0 text-xs text-dim tabular-nums" aria-live="polite">
+      {state.status === 'running' && state.total ? `${state.done}/${state.total}` : 'Queued'}
+    </span>
+  );
+};
+
+const ChapterList = ({chapters, loading, error, sortable, read, lastRead, preferredGroup, onRead, onMark, onPreferGroup, onOpenUrl, downloadState, onDownload}) => {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState({by: 'number', dir: 'desc'});
   const [sortOpen, setSortOpen] = useState(false);
@@ -56,7 +68,6 @@ const ChapterList = ({chapters, loading, error, sortable, read, lastRead, prefer
   const [anchor, setAnchor] = useState(null); // last clicked index, for shift-click ranges
   const [menuKey, setMenuKey] = useState(null); // row the context menu is for
   const sectionRef = useRef(null);
-  const [stuckRef, stuck] = useStuck(0);
 
   const allRows = useMemo(() => chapterRows(chapters, preferredGroup), [chapters, preferredGroup]);
   const groups = useMemo(() => groupsOf(chapters), [chapters]);
@@ -109,11 +120,15 @@ const ChapterList = ({chapters, loading, error, sortable, read, lastRead, prefer
     onRead(rows[index].chapter);
   };
   const mark = (keys, value) => { onMark(keys, value); if (selecting) stopSelecting(); };
+  // Downloads act on each row's shown version; official-site chapters have nothing to download.
+  const chaptersOf = (keys) => allRows.filter(r => keys.includes(r.key) && !r.chapter.externalUrl).map(r => r.chapter);
+  const download = (keys, action) => { onDownload?.(chaptersOf(keys), action); if (selecting) stopSelecting(); };
 
   // The context menu acts on the selection when the row is part of it, else on that row.
   const menuRow = allRows.find(r => r.key === menuKey);
   const menuKeys = selecting && selected.has(menuKey) ? [...selected] : menuKey ? [menuKey] : [];
   const menuAllRead = menuKeys.length > 0 && menuKeys.every(k => read.has(k));
+  const menuStates = onDownload ? chaptersOf(menuKeys).map(c => downloadState(c)?.status) : [];
 
   const byNumber = by === 'number';
   const dirLabel = sort.dir === 'desc' ? (byNumber ? 'Highest first' : 'Newest first') : (byNumber ? 'Lowest first' : 'Oldest first');
@@ -135,14 +150,8 @@ const ChapterList = ({chapters, loading, error, sortable, read, lastRead, prefer
 
       {/* Direction A "Quiet pills" (DESIGN.md → Chapter list → Toolbar): a soft search field, then Sort and Select as
           quiet pills. An open tool's choices slide in to the left of the pills; nothing else moves. */}
-      {/* Sticks at the top of the page. It carries no colour of its own over glass (`.page-bar` only blurs what scrolls
-          under it), so it is always the page's own tone; only a hairline fades in once it sticks. Full bleed; its
-          contents sit on the 72rem column. */}
-      <div ref={stuckRef} aria-hidden/>
-      <div className={cn("page-bar sticky top-0 z-10 mx-[calc(50%-50cqw)] h-14",
-        "after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-border after:transition-opacity after:duration-200",
-        stuck ? "after:opacity-100" : "after:opacity-0")}>
-        <div className="mx-auto box-content flex h-full max-w-6xl items-center gap-1.5 px-5 sm:px-8 lg:px-11">
+      {/* Sticks at the top of the page (StickyBar); its contents sit on the 72rem column. */}
+      <StickyBar className="h-14" inner="mx-auto box-content flex h-full max-w-6xl items-center gap-1.5 px-5 sm:px-8 lg:px-11">
           <div className="relative max-w-xs min-w-0 flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-dim"/>
             <Input value={query} onChange={e => setQuery(e.target.value)} placeholder="Find a chapter"
@@ -168,6 +177,7 @@ const ChapterList = ({chapters, loading, error, sortable, read, lastRead, prefer
                 </Pill>
                 <Pill disabled={!selected.size} onClick={() => mark([...selected], true)}><CheckCheck/><span className="@max-3xl:hidden">Read</span></Pill>
                 <Pill disabled={!selected.size} onClick={() => mark([...selected], false)}><CheckCheckOff/><span className="@max-3xl:hidden">Unread</span></Pill>
+                {onDownload && <Pill disabled={!selected.size} onClick={() => download([...selected], 'add')}><Download/><span className="@max-3xl:hidden">Download</span></Pill>}
               </div>
             )}
             {(sortOpen || selecting) && <span aria-hidden className="mx-1 h-5 w-px bg-border"/>}
@@ -184,8 +194,7 @@ const ChapterList = ({chapters, loading, error, sortable, read, lastRead, prefer
               </Pill>
             )}
           </div>
-        </div>
-      </div>
+      </StickyBar>
 
       {loading ? (
         <div className="flex flex-col">
@@ -296,6 +305,7 @@ const ChapterList = ({chapters, loading, error, sortable, read, lastRead, prefer
                               Official site<ExternalLink className="size-3"/>
                             </span>
                           )}
+                          <DownloadMark state={onDownload && !c.externalUrl ? downloadState(c) : null}/>
                           <Check aria-label={done ? 'Read' : undefined} className={cn("size-4 shrink-0 text-dim", !done && "invisible")}/>
                         </div>
                       </div>
@@ -320,6 +330,16 @@ const ChapterList = ({chapters, loading, error, sortable, read, lastRead, prefer
                   <ContextMenuItem onSelect={() => mark(previousKeys(allRows, menuRow), true)}>Mark previous as read</ContextMenuItem>
                   <ContextMenuItem onSelect={() => mark(previousKeys(allRows, menuRow), false)}>Mark previous as unread</ContextMenuItem>
                 </>
+              )}
+              {menuStates.length > 0 && <ContextMenuSeparator/>}
+              {menuStates.some(st => !st || st === 'failed') && (
+                <ContextMenuItem onSelect={() => download(menuKeys, 'add')}><Download/>{menuStates.some(st => st === 'failed') && menuStates.length === 1 ? 'Download again' : 'Download'}</ContextMenuItem>
+              )}
+              {menuStates.some(st => st === 'queued' || st === 'running') && (
+                <ContextMenuItem onSelect={() => download(menuKeys, 'cancel')}>Cancel download</ContextMenuItem>
+              )}
+              {menuStates.some(st => st === 'done') && (
+                <ContextMenuItem onSelect={() => download(menuKeys, 'remove')}>Remove download</ContextMenuItem>
               )}
               {menuKeys.length === 1 && menuRow.versions.length > 1 && (
                 <>
