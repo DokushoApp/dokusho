@@ -7,8 +7,8 @@ import {downloadedSeries, downloadsAtom} from "@/store/downloads.js";
 import {Button} from "@/components/ui/button";
 import {Switch} from "@/components/ui/switch";
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
-import SettingRow, {CONTROL, SettingsGroup, SettingsSection} from "@/components/settings/SettingRow.jsx";
-import {AnswerCacheRow, ImageCacheRow, megabytes} from "@/components/settings/AdvancedSettings.jsx";
+import SettingRow, {CONTROL, MoreOptions, SettingsGroup, SettingsSection} from "@/components/settings/SettingRow.jsx";
+import {AnswerCacheRow, DataRows, ImageCacheRow, megabytes} from "@/components/settings/AdvancedSettings.jsx";
 
 /** "1.2 GB" past a gigabyte, else megabytes. */
 export const size = (n) => n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)} GB` : megabytes(n);
@@ -87,6 +87,9 @@ const StorageSettings = () => {
         <ImageCacheRow/>
         <AnswerCacheRow/>
       </SettingsGroup>
+      <MoreOptions>
+        <DataRows/>
+      </MoreOptions>
     </SettingsSection>
   );
 };

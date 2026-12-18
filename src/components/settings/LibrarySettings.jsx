@@ -4,7 +4,7 @@ import {focusAtom} from "jotai-optics";
 import {categoriesAtom, libraryLandingAtom, saveSettingsAtom, settingsAtom} from "@/store/settings";
 import {Switch} from "@/components/ui/switch";
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
-import SettingRow, {CONTROL, SettingsGroup, SettingsSection} from "@/components/settings/SettingRow.jsx";
+import SettingRow, {CONTROL, SettingsGroup} from "@/components/settings/SettingRow.jsx";
 
 const defaultShelfAtom = focusAtom(settingsAtom, optic => optic.prop("default_category"));
 const showContinueAtom = focusAtom(settingsAtom, optic => optic.prop("show_continue"));
@@ -19,7 +19,7 @@ export const Choice = ({id, value, onChange, options}) => (
   </Select>
 );
 
-/** Shown in the Shelves tab, above the list. */
+/** Shown in Library → Shelves, above the list. */
 export const DefaultShelf = () => {
   const [defaultShelf, setDefaultShelf] = useAtom(defaultShelfAtom);
   const shelves = useAtomValue(categoriesAtom);
@@ -40,8 +40,7 @@ const LibrarySettings = () => {
   const save = (setter) => (value) => { setter(value); saveSettings(); };
 
   return (
-    <SettingsSection>
-      <SettingsGroup title="Tabs">
+    <SettingsGroup title="Tabs">
         <SettingRow label="Continue" description="A Library tab with the series you're in the middle of, last read first." htmlFor="showContinue">
           <Switch id="showContinue" checked={showContinue} onCheckedChange={save(setShowContinue)}/>
         </SettingRow>
@@ -54,8 +53,7 @@ const LibrarySettings = () => {
                     options={[["shelf", "Default shelf"], ["continue", "Continue reading"]]}/>
           </SettingRow>
         )}
-      </SettingsGroup>
-    </SettingsSection>
+    </SettingsGroup>
   );
 };
 

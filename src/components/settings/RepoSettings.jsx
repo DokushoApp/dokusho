@@ -6,7 +6,7 @@ import {Plus, RefreshCw, Trash2} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {Switch} from "@/components/ui/switch";
-import SettingRow, {SettingsGroup, SettingsSection, useSettingMatch} from "@/components/settings/SettingRow.jsx";
+import SettingRow, {SettingsGroup, useSettingMatch} from "@/components/settings/SettingRow.jsx";
 import {communitySourcesAtom, extensionReposAtom, saveSettingsAtom} from "@/store/settings";
 import {DEFAULT_REPO} from "@/lib/sources";
 import useRepoSources from "@/hooks/useRepoSources.js";
@@ -107,15 +107,13 @@ const RepoSettings = () => {
   const [community, setCommunity] = useAtom(communitySourcesAtom);
 
   return (
-    <SettingsSection>
-      <SettingsGroup>
-        <SettingRow label="Use community repos" htmlFor="community"
-                    description="Add source lists made by others, such as the .aix community repos. Their sources run inside Dokusho, so only add repos you trust.">
-          <Switch id="community" checked={community} onCheckedChange={v => { setCommunity(v); saveSettings(); }}/>
-        </SettingRow>
-        {community && <RepoList/>}
-      </SettingsGroup>
-    </SettingsSection>
+    <SettingsGroup id="repos" title="Repos">
+      <SettingRow label="Use community repos" htmlFor="community"
+                  description="Add source lists made by others, such as the .aix community repos. Their sources run inside Dokusho, so only add repos you trust.">
+        <Switch id="community" checked={community} onCheckedChange={v => { setCommunity(v); saveSettings(); }}/>
+      </SettingRow>
+      {community && <RepoList/>}
+    </SettingsGroup>
   );
 };
 

@@ -5,11 +5,11 @@ import AppearanceSettings from "@/components/settings/AppearanceSettings";
 import LibrarySettings, {DefaultShelf} from "@/components/settings/LibrarySettings";
 import ShelfList from "@/components/settings/ShelfList";
 import ReaderSettings, {BetweenChapters} from "@/components/settings/ReaderSettings";
-import ExtensionSettings, {SourceContent} from "@/components/settings/ExtensionSettings";
+import ExtensionSettings, {AdultSourcesRow} from "@/components/settings/ExtensionSettings";
 import RepoSettings from "@/components/settings/RepoSettings";
-import TrackingSettings from "@/components/settings/TrackingSettings";
-import HistorySettings from "@/components/settings/HistorySettings";
-import AdvancedSettings, {ReaderOptions} from "@/components/settings/AdvancedSettings";
+import TrackingSettings, {LaterTrackersRow} from "@/components/settings/TrackingSettings";
+import {ClearHistory, HistoryRows} from "@/components/settings/HistorySettings";
+import {DetectModeRow, ReaderOptions} from "@/components/settings/AdvancedSettings";
 import StorageSettings from "@/components/settings/StorageSettings";
 import AboutSettings from "@/components/settings/AboutSettings";
 import ScreenHeader, {Screen} from "@/components/base/ScreenHeader.jsx";
@@ -17,13 +17,14 @@ import UnderlineTabs from "@/components/base/UnderlineTabs.jsx";
 import {Button} from "@/components/ui/button";
 import SearchField from "@/components/base/SearchField.jsx";
 import {DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger} from "@/components/ui/dropdown-menu";
-import SettingRow, {SettingsGroup, SettingsQuery, SettingsSection} from "@/components/settings/SettingRow.jsx";
+import SettingRow, {MoreOptions, SettingsGroup, SettingsQuery, SettingsSection} from "@/components/settings/SettingRow.jsx";
 
 // The reader's in-page panel shows the same rows, so the group lives here, not in ReaderSettings.
 const ReaderTab = () => (
   <SettingsSection>
     <SettingsGroup title="New series start with" description="Every series starts with these. Changes made in the reader apply to that series only, and webtoons switch to vertical scrolling by themselves.">
       <ReaderSettings/>
+      <DetectModeRow/>
     </SettingsGroup>
     <SettingsGroup title="Between chapters" description="Chapters run on into each other. Changes made in the reader apply to that series only.">
       <BetweenChapters/>
@@ -32,28 +33,45 @@ const ReaderTab = () => (
   </SettingsSection>
 );
 
-const ShelvesTab = () => (
+const LibraryTab = () => (
   <SettingsSection>
-    <SettingsGroup title="New series">
+    <LibrarySettings/>
+    <SettingsGroup title="Shelves" description="Drag to reorder. Click a name to rename it.">
       <DefaultShelf/>
-    </SettingsGroup>
-    <SettingsGroup title="Your shelves" description="Drag to reorder. Click a name to rename it.">
       <ShelfList/>
     </SettingsGroup>
+    <SettingsGroup title="History" description="Sessions are removed only here, behind a row's ⋯ menu or right-click, and in Select. Every remove asks first.">
+      <ClearHistory/>
+    </SettingsGroup>
+    <MoreOptions><HistoryRows/></MoreOptions>
   </SettingsSection>
+);
+
+/** Sources after the source list; search shows these without the list. */
+const SourcesRest = () => (
+  <>
+    <TrackingSettings/>
+    <RepoSettings/>
+    <MoreOptions>
+      <AdultSourcesRow/>
+      <LaterTrackersRow/>
+    </MoreOptions>
+  </>
+);
+
+const SourcesTab = () => (
+  <>
+    <ExtensionSettings/>
+    <div className="mt-10 flex flex-col"><SourcesRest/></div>
+  </>
 );
 
 const TABS = [
   {id: "appearance", label: "Appearance", Panel: AppearanceSettings},
-  {id: "library", label: "Library", Panel: LibrarySettings},
-  {id: "shelves", label: "Shelves", Panel: ShelvesTab},
+  {id: "library", label: "Library", Panel: LibraryTab},
   {id: "reader", label: "Reader", Panel: ReaderTab},
-  {id: "history", label: "History", Panel: HistorySettings},
-  {id: "sources", label: "Sources", Panel: ExtensionSettings},
-  {id: "repos", label: "Repos", Panel: RepoSettings},
-  {id: "tracking", label: "Tracking", Panel: TrackingSettings},
+  {id: "sources", label: "Sources", Panel: SourcesTab},
   {id: "storage", label: "Storage", Panel: StorageSettings},
-  {id: "advanced", label: "Advanced", Panel: AdvancedSettings},
   {id: "about", label: "About", Panel: AboutSettings},
 ];
 
@@ -67,12 +85,12 @@ const SearchResults = ({query, go}) => (
         <SettingsQuery.Provider value={id !== "sources" && label.toLowerCase().includes(query) ? "" : query}>
           {id === "sources" ? (
             <SettingsSection>
-              <SourceContent/>
               <SettingRow label="Manage sources" description="Install, update or remove sources." keywords="sources extensions install update remove">
                 <Button size="sm" variant="outline" onClick={() => go("sources")}>Open Sources</Button>
               </SettingRow>
+              <div className="mt-10 flex flex-col"><SourcesRest/></div>
             </SettingsSection>
-          ) : <Panel go={go}/>}
+          ) : <Panel/>}
         </SettingsQuery.Provider>
       </section>
     ))}
@@ -157,7 +175,7 @@ const SettingsScreen = () => {
           )}
         </div>
       </ScreenHeader>
-      {q ? <SearchResults query={q} go={go}/> : <div className="mx-auto w-full max-w-[clamp(56rem,80cqw,72rem)]"><Panel go={go}/></div>}
+      {q ? <SearchResults query={q} go={go}/> : <div className="mx-auto w-full max-w-[clamp(56rem,80cqw,72rem)]"><Panel/></div>}
     </Screen>
   );
 };

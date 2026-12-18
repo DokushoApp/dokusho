@@ -6,7 +6,7 @@ import {removeSessionsAtom, sessionsAtom} from "@/store/sessions";
 import {Button} from "@/components/ui/button";
 import {Switch} from "@/components/ui/switch";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/ui/dialog";
-import SettingRow, {SettingsGroup, SettingsSection} from "@/components/settings/SettingRow.jsx";
+import SettingRow, {SettingsGroup} from "@/components/settings/SettingRow.jsx";
 
 const FIELDS = [
   ["history_show_chapters", "Chapters", "Ch 18 → 25 · 8 chapters"],
@@ -16,7 +16,7 @@ const FIELDS = [
 ];
 
 /** Empties History after asking: every session and its reading data. Read marks and the library stay. */
-const ClearHistory = () => {
+export const ClearHistory = () => {
   const sessions = useAtomValue(sessionsAtom);
   const removeSessions = useSetAtom(removeSessionsAtom);
   const clearLastRead = useSetAtom(removeHistoryAtom);
@@ -47,23 +47,17 @@ const ClearHistory = () => {
   );
 };
 
-const HistorySettings = () => {
+/** Library → More options: which facts a History row shows. */
+export const HistoryRows = () => {
   const [settings, setSettings] = useAtom(settingsAtom);
   const [, saveSettings] = useAtom(saveSettingsAtom);
   return (
-    <SettingsSection>
-      <SettingsGroup title="Each session shows">
-        {FIELDS.map(([key, label, description]) => (
-          <SettingRow key={key} label={label} description={description} htmlFor={key} keywords="history session row">
-            <Switch id={key} checked={settings[key]} onCheckedChange={v => { setSettings(s => ({...s, [key]: v})); saveSettings(); }}/>
-          </SettingRow>
-        ))}
-      </SettingsGroup>
-      <SettingsGroup title="Remove" description="Sessions are removed only here, behind a row's ⋯ menu or right-click, and in Select. Every remove asks first.">
-        <ClearHistory/>
-      </SettingsGroup>
-    </SettingsSection>
+    <SettingsGroup title="History rows show">
+      {FIELDS.map(([key, label, description]) => (
+        <SettingRow key={key} label={label} description={description} htmlFor={key} keywords="history session row">
+          <Switch id={key} checked={settings[key]} onCheckedChange={v => { setSettings(s => ({...s, [key]: v})); saveSettings(); }}/>
+        </SettingRow>
+      ))}
+    </SettingsGroup>
   );
 };
-
-export default HistorySettings;

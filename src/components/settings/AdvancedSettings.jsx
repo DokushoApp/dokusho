@@ -11,7 +11,7 @@ import {Switch} from "@/components/ui/switch";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/ui/dialog";
 import {Slider} from "@/components/ui/slider";
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
-import SettingRow, {CONTROL, SettingsGroup, SettingsSection} from "@/components/settings/SettingRow.jsx";
+import SettingRow, {CONTROL, MoreOptions, SettingsGroup} from "@/components/settings/SettingRow.jsx";
 import {defaultSettings, saveSettingsAtom, settingsAtom} from "@/store/settings";
 import {IS_MAC} from "@/lib/utils";
 import {clearAnswerCache} from "@/lib/queryClient.js";
@@ -36,31 +36,29 @@ const useReaderOptions = () => {
   return {get, set, choice};
 };
 
-/** The Reader tab's groups after its defaults. */
+/** Settings → Reader: one row in "New series start with" (not in the reader's panel, which shows per-series choices). */
+export const DetectModeRow = () => {
+  const {get, set} = useReaderOptions();
+  return (
+    <SettingRow label="Detect reading mode" htmlFor="autoDetect"
+                description="Open webtoons in vertical scrolling and manga right to left by themselves, until you pick a mode for a series.">
+      <Switch id="autoDetect" checked={get("reader_auto_detect")} onCheckedChange={set("reader_auto_detect")}/>
+    </SettingRow>
+  );
+};
+
+/** The Reader tab's groups after its defaults: Page, then the rarely changed rows in More options. */
 export const ReaderOptions = () => {
   const {get, set, choice} = useReaderOptions();
   return (
     <>
-      <SettingsGroup title="Controls">
+      <SettingsGroup title="Page">
         <SettingRow label="Click to turn pages" htmlFor="clickTurn"
                     description="Click the left or right third of a page to turn it. Off: clicks only show or hide the controls.">
           <Switch id="clickTurn" checked={get("reader_click_turn")} onCheckedChange={set("reader_click_turn")}/>
         </SettingRow>
-        <SettingRow label="Hide controls after" description="How long the reader's bars stay once the pointer stops moving." htmlFor="chromeDelay">
-          {choice("chromeDelay", "reader_chrome_delay", [["1000", "1 second"], ["2000", "2 seconds"], ["4000", "4 seconds"]], Number)}
-        </SettingRow>
-      </SettingsGroup>
-
-      <SettingsGroup title="Page">
         <SettingRow label="Page background" description="Around the pages, when they don't fill the window." htmlFor="background">
           {choice("background", "reader_background", [["theme", "Match theme"], ["black", "Black"], ["white", "White"]])}
-        </SettingRow>
-        <SettingRow label="Space around pages" description="A margin between the pages and the window's edges, in the paged modes.">
-          <div className={`flex ${CONTROL} items-center gap-3`}>
-            <Slider min={0} max={48} step={8} value={[get("reader_padding")]}
-                    onValueChange={([v]) => set("reader_padding")(v)} aria-label="Space around pages"/>
-            <span className="w-11 text-right text-meta tabular-nums text-muted-foreground">{get("reader_padding")} px</span>
-          </div>
         </SettingRow>
         <SettingRow label="Dim pages" description="Draws pages darker, for reading at night.">
           <div className={`flex ${CONTROL} items-center gap-3`}>
@@ -71,14 +69,27 @@ export const ReaderOptions = () => {
         </SettingRow>
       </SettingsGroup>
 
-      <SettingsGroup title="Webtoon">
-        <SettingRow label="Strip width" description="How wide a webtoon strip is drawn, before zoom. Vertical sizes each page to the window's height." htmlFor="webtoonWidth">
+      <MoreOptions>
+        <SettingRow label="Hide controls after" description="How long the reader's bars stay once the pointer stops moving." htmlFor="chromeDelay">
+          {choice("chromeDelay", "reader_chrome_delay", [["1000", "1 second"], ["2000", "2 seconds"], ["4000", "4 seconds"]], Number)}
+        </SettingRow>
+        <SettingRow label="Space around pages" description="A margin between the pages and the window's edges, in the paged modes.">
+          <div className={`flex ${CONTROL} items-center gap-3`}>
+            <Slider min={0} max={48} step={8} value={[get("reader_padding")]}
+                    onValueChange={([v]) => set("reader_padding")(v)} aria-label="Space around pages"/>
+            <span className="w-11 text-right text-meta tabular-nums text-muted-foreground">{get("reader_padding")} px</span>
+          </div>
+        </SettingRow>
+        <SettingRow label="Webtoon strip width" description="How wide a webtoon strip is drawn, before zoom. Vertical sizes each page to the window's height." htmlFor="webtoonWidth">
           {choice("webtoonWidth", "webtoon_width", [["600", "Narrow"], ["720", "Medium"], ["960", "Wide"], ["full", "Full window"]])}
         </SettingRow>
-        <SettingRow label="Space between pages" htmlFor="webtoonGap" description="A small gap where one image ends and the next begins.">
+        <SettingRow label="Space between webtoon pages" htmlFor="webtoonGap" description="A small gap where one image ends and the next begins.">
           <Switch id="webtoonGap" checked={get("webtoon_gap")} onCheckedChange={set("webtoon_gap")}/>
         </SettingRow>
-      </SettingsGroup>
+        <SettingRow label="Pages to load ahead" description="More makes turning faster on slow sources, and uses more data." htmlFor="preload">
+          {choice("preload", "reader_preload", [["2", "2 pages"], ["4", "4 pages"], ["8", "8 pages"]], Number)}
+        </SettingRow>
+      </MoreOptions>
     </>
   );
 };
@@ -112,8 +123,8 @@ export const AnswerCacheRow = () => {
   );
 };
 
-/** Data: open the folder with dokusho.db (library, settings, history); put preferences back to their defaults. */
-const DataRows = () => {
+/** Settings → Storage → More options: open the folder with dokusho.db (library, settings, history); put preferences back to their defaults. */
+export const DataRows = () => {
   const setSettings = useSetAtom(settingsAtom);
   const [, saveSettings] = useAtom(saveSettingsAtom);
   const [asking, setAsking] = useState(false);
@@ -154,26 +165,3 @@ const DataRows = () => {
     </>
   );
 };
-
-const AdvancedSettings = () => {
-  const {get, set, choice} = useReaderOptions();
-  return (
-    <SettingsSection>
-      <SettingsGroup title="Reader">
-        <SettingRow label="Detect reading mode" htmlFor="autoDetect"
-                    description="Open webtoons in vertical scrolling and manga right to left by themselves, until you pick a mode for a series.">
-          <Switch id="autoDetect" checked={get("reader_auto_detect")} onCheckedChange={set("reader_auto_detect")}/>
-        </SettingRow>
-        <SettingRow label="Pages to load ahead" description="More makes turning faster on slow sources, and uses more data." htmlFor="preload">
-          {choice("preload", "reader_preload", [["2", "2 pages"], ["4", "4 pages"], ["8", "8 pages"]], Number)}
-        </SettingRow>
-      </SettingsGroup>
-
-      <SettingsGroup title="Data">
-        <DataRows/>
-      </SettingsGroup>
-    </SettingsSection>
-  );
-};
-
-export default AdvancedSettings;
