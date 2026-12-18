@@ -1,16 +1,8 @@
 name: 'publish'
 
 on:
-  workflow_dispatch:
-  push:
-    branches:
-      - main
+  workflow_dispatch: # publish: run by hand from the Actions tab; uses the version in tauri.conf.json
   pull_request:
-
-# one release at a time, so two quick pushes don't pick the same version
-concurrency:
-  group: ${{ github.event_name == 'pull_request' && github.ref || 'release' }}
-  cancel-in-progress: false
 
 jobs:
   test:
@@ -35,35 +27,9 @@ jobs:
         run: mkdir -p ../dist && cargo test --lib
         working-directory: src-tauri
 
-  # Next version: the one in tauri.conf.json if it has no tag yet (set it by hand for a big jump),
-  # else the last tag + minor for feat, + patch for anything else.
-  version:
-    needs: [test]
-    if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.next.outputs.version }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - id: next
-        env:
-          MESSAGE: ${{ github.event.head_commit.message }}
-        run: |
-          file=$(jq -r .version src-tauri/tauri.conf.json)
-          if ! git rev-parse -q --verify "refs/tags/v$file" >/dev/null; then
-            next=$file
-          else
-            last=$(git tag -l 'v[0-9]*' --sort=-v:refname | head -1)
-            IFS=. read -r major minor patch <<< "${last#v}"
-            if [[ "$MESSAGE" =~ ^feat ]]; then next="$major.$((minor + 1)).0"; else next="$major.$minor.$((patch + 1))"; fi
-          fi
-          echo "version=$next" >> "$GITHUB_OUTPUT"
-          echo "Releasing v$next"
-
   publish-tauri:
-    needs: [version]
+    needs: [test]
+    if: github.event_name == 'workflow_dispatch'
     permissions:
       contents: write
     strategy:
@@ -111,12 +77,6 @@ jobs:
 
       - name: install frontend dependencies
         run: pnpm install
-
-      - name: set app version
-        shell: bash
-        run: |
-          jq --arg v "${{ needs.version.outputs.version }}" '.version = $v' src-tauri/tauri.conf.json > conf.tmp
-          mv conf.tmp src-tauri/tauri.conf.json
 
       - uses: tauri-apps/tauri-action@v0
         env:
