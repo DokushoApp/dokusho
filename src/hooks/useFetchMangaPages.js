@@ -1,6 +1,7 @@
 import {useEffect, useState} from 'react';
 import {readDir} from "@tauri-apps/plugin-fs";
-import {callSource, imageUrl} from '@/lib/sources';
+import {imageUrl} from '@/lib/sources';
+import {cachedSource} from '@/lib/queryClient.js';
 import {downloadedPages} from '@/store/downloads.js';
 
 const IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.gif']; // the same list as the importer (library/service.rs)
@@ -19,7 +20,7 @@ export const fetchPages = (manga, chapter) => manga.source_id === 'local'
   ? localPages(manga.path)
   : downloadedPages(manga, chapter).catch(() => null).then(files => files
     ? files.map(f => imageUrl('local', f))
-    : callSource(manga.source_id, 'getPages', chapter.id, manga.id).then(urls => urls.map(u => imageUrl(manga.source_id, u))));
+    : cachedSource(manga.source_id, 'getPages', chapter.id, manga.id).then(urls => urls.map(u => imageUrl(manga.source_id, u))));
 
 /** `pages.pages` is a list of image URLs ready for <img src>. */
 const useFetchMangaPages = (manga, chapter) => {

@@ -3,6 +3,7 @@ mod library;
 mod extensions;
 mod open_data;
 mod image_cache;
+mod cache_db;
 mod downloads;
 #[cfg(target_os = "macos")]
 mod window_buttons;
@@ -33,6 +34,7 @@ pub fn run() {
                 use tauri::Manager;
                 if let Ok(cache) = app.path().app_cache_dir() {
                     image_cache::init(cache.join("images"));
+                    cache_db::init(cache.join("cache.redb"));
                 }
             }
             Ok(())
@@ -54,6 +56,11 @@ pub fn run() {
             open_data::tracker_logout,
             image_cache::image_cache_size,
             image_cache::image_cache_clear,
+            cache_db::cache_get,
+            cache_db::cache_set,
+            cache_db::cache_remove,
+            cache_db::cache_clear,
+            cache_db::cache_size,
             downloads::download_add,
             downloads::download_cancel,
             downloads::download_remove,

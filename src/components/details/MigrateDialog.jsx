@@ -7,7 +7,8 @@ import {Input} from "@/components/ui/input";
 import {Skeleton} from "@/components/ui/skeleton";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/ui/dialog";
 import {extensionsAtom} from "@/store/extensions.js";
-import {callSource, imageUrl} from "@/lib/sources";
+import {imageUrl} from "@/lib/sources";
+import {cachedSource} from "@/lib/queryClient.js";
 import {findInSources} from "@/lib/otherSources.js";
 import {chapterRows} from "@/lib/chapters.js";
 import useMigrate from "@/hooks/useMigrate.js";
@@ -57,7 +58,7 @@ const MigrateDialog = ({open, onOpenChange, manga, sourceName, rows, read, inLib
     const id = ++latest.current;
     setPicked(m);
     setTarget({loading: true});
-    callSource(m.source_id, 'getChapters', m.id)
+    cachedSource(m.source_id, 'getChapters', m.id)
       .then(chapters => id === latest.current && setTarget({chapters: chapters || []}))
       .catch(err => id === latest.current && setTarget({error: String(err)}));
   };

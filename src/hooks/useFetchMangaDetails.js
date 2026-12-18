@@ -1,34 +1,11 @@
-import {useEffect, useState} from 'react';
-import {callSource} from '@/lib/sources';
+import {useQuery} from '@tanstack/react-query';
+import {sourceQuery} from '@/lib/queryClient.js';
 
-// Last details per series, so a revisit renders at once (and Back restores scroll); refreshed on every visit.
-// shortcut: grows for the whole session, cap it if memory ever shows up.
-const cache = new Map();
-
+/** A series page from its source, through the answer cache (lib/queryClient.js): a revisit renders at once. */
 const useFetchMangaDetails = (manga) => {
-  const key = `${manga?.source_id}:${manga?.id}`;
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-  const [data, setData] = useState(() => cache.get(key) || {});
-
-  useEffect(() => {
-    if (!manga?.source_id || manga.source_id === 'local') return;
-    let cancelled = false;
-    setData(cache.get(key) || {});
-    setLoading(!cache.has(key));
-    setError(null);
-    callSource(manga.source_id, 'getDetails', manga.id)
-      .then(res => {
-        if (cancelled) return;
-        cache.set(key, res || {});
-        setData(res || {});
-      })
-      .catch(err => !cancelled && setError(String(err)))
-      .finally(() => !cancelled && setLoading(false));
-    return () => { cancelled = true; };
-  }, [key]);
-
-  return {data, loading, error};
+  const remote = Boolean(manga?.source_id) && manga.source_id !== 'local';
+  const {data, isLoading, error, refetch} = useQuery({...sourceQuery(manga?.source_id, 'getDetails', manga?.id), enabled: remote});
+  return {data: data || {}, loading: isLoading, error: error ? String(error) : null, refetch};
 };
 
 export default useFetchMangaDetails;

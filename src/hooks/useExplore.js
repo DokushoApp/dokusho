@@ -10,7 +10,8 @@ import {exploreAtom} from '@/store/explore.js';
 import {showNsfwAtom} from '@/store/settings.js';
 import {fetchDetailsLater} from '@/lib/sources';
 import {useSeriesCache, wantDetails} from '@/lib/seriesCache.js';
-import {callDb, DATABASES} from '@/lib/opendata/index.js';
+import {DATABASES} from '@/lib/opendata/index.js';
+import {cachedDb} from '@/lib/queryClient.js';
 import {mergeSeries} from '@/lib/opendata/merge.js';
 import {matches, parseQuery, sourcesOf} from '@/lib/query.js';
 import {buildTaste, likeTaste, mixSources, roundRobin, score} from '@/lib/taste.js';
@@ -21,7 +22,8 @@ const METHODS = {popular: ['getPopular'], latest: ['getLatest'], match: ['getPop
 const FACTS = new Set(['tag', 'status', 'year', 'chapters', 'author', 'like']);
 const DETAILS_AHEAD = 48;
 
-// Fetched pages, per "database|method", so Back shows the same list at once: {key, lists: {id: {items, page, hasNext, loading, error}}}.
+// Fetched pages, per "database|method", so Back shows the same list at once (each page is also in the answer
+// cache, lib/queryClient.js, so a lens switched back to or a relaunch shows its first page at once): {key, lists: {id: {items, page, hasNext, loading, error}}}.
 const pagesAtom = atom({key: '', lists: {}});
 
 /**
@@ -49,7 +51,7 @@ export default function useExplore(query) {
     const [src, method] = id.split('|');
     const put = (change) => setState(s => s.key === k ? {...s, lists: {...s.lists, [id]: change(s.lists[id])}} : s);
     put(l => ({...l, loading: true, error: null}));
-    callDb(src, method, ...(method === 'search' ? [text, page] : [page]))
+    cachedDb(src, method, ...(method === 'search' ? [text, page] : [page]))
       .then(res => {
         const items = res?.manga ?? [];
         put(l => {
@@ -122,7 +124,7 @@ export default function useExplore(query) {
 
   // Candidates' series pages (tags, authors, year) load quietly, a few at a time, when a filter or the score needs them.
   useEffect(() => {
-    if (sort === 'match' || factual) wantDetails(result.candidates.slice(0, DETAILS_AHEAD), m => callDb(m.source_id.slice(3), 'getDetails', m.id));
+    if (sort === 'match' || factual) wantDetails(result.candidates.slice(0, DETAILS_AHEAD), m => cachedDb(m.source_id, 'getDetails', m.id));
   }, [result.candidates.length, sort, factual]);
 
   // Series you read whose tags Dokusho hasn't seen yet: fetch their pages so they count.

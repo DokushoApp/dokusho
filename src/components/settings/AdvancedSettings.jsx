@@ -14,6 +14,7 @@ import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/c
 import SettingRow, {CONTROL, SettingsGroup, SettingsSection} from "@/components/settings/SettingRow.jsx";
 import {defaultSettings, saveSettingsAtom, settingsAtom} from "@/store/settings";
 import {IS_MAC} from "@/lib/utils";
+import {clearAnswerCache} from "@/lib/queryClient.js";
 
 const field = (name) => focusAtom(settingsAtom, optic => optic.prop(name));
 const ATOMS = Object.fromEntries(
@@ -99,6 +100,18 @@ const ImageCacheRow = () => {
   );
 };
 
+/** Series pages, chapter lists and Explore lists kept in cache.redb (lib/queryClient.js): its size, and a way to empty it. */
+const AnswerCacheRow = () => {
+  const [size, setSize] = useState(null);
+  useEffect(() => { invoke("cache_size").then(setSize).catch(() => {}); }, []);
+  return (
+    <SettingRow label="Data cache" keywords="storage disk space series chapters explore lists clear refresh"
+                description={`Series pages, chapter lists and Explore lists, kept so they open at once and fetched again when old. Kept up to 7 days.${size != null ? ` Now ${megabytes(size)}.` : ""}`}>
+      <Button size="sm" variant="outline" disabled={!size} onClick={() => clearAnswerCache().then(() => invoke("cache_size")).then(setSize)}>Clear</Button>
+    </SettingRow>
+  );
+};
+
 /** Data: open the folder with dokusho.db (library, settings, history); put preferences back to their defaults. */
 const DataRows = () => {
   const setSettings = useSetAtom(settingsAtom);
@@ -124,6 +137,7 @@ const DataRows = () => {
       </SettingRow>
       {error && <p role="alert" className="pt-2 text-meta text-destructive">{error}</p>}
       <ImageCacheRow/>
+      <AnswerCacheRow/>
       <SettingRow label="Reset settings" description="Puts every preference back to how it started. Your library, shelves, themes you made, repos and per-series reader choices stay.">
         <Button size="sm" variant="outline" className="hover:text-destructive" onClick={() => setAsking(true)}>Reset…</Button>
       </SettingRow>

@@ -1,5 +1,5 @@
 // Find a series in installed sources by title (series page → Migrate, Explore → where to read).
-import {callSource} from "@/lib/sources";
+import {cachedSource} from "@/lib/queryClient.js";
 import {titleMatch, titleQueries} from "@/lib/titles.js";
 
 /**
@@ -16,7 +16,7 @@ export async function findInSources(sources, titles, onSource) {
     let failed = 0;
     for (const q of queries) {
       try {
-        const res = await callSource(s.id, 'search', q, 1);
+        const res = await cachedSource(s.id, 'search', q, 1);
         const found = (res?.manga || [])
           .map(m => ({m, match: titleMatch(m.title, all)}))
           .filter(x => x.match)
