@@ -1,7 +1,7 @@
 // AniList (graphql.anilist.co, read-only): one GraphQL query per page.
 import {clean, request, stats, status} from "./common.js";
 
-const FIELDS = `id title{romaji english native} synonyms coverImage{large} description(asHtml:false) genres
+const FIELDS = `id title{romaji english native} synonyms coverImage{extraLarge large} description(asHtml:false) genres
   tags{name rank isMediaSpoiler} status startDate{year} popularity isAdult siteUrl
   averageScore favourites chapters volumes rankings{rank type allTime}
   staff(perPage:4,sort:RELEVANCE){edges{role node{name{full}}}}`;
@@ -15,7 +15,7 @@ export const toItem = (m) => ({
   source_id: "db:anilist", id: String(m.id),
   title: m.title.english || m.title.romaji || m.title.native,
   altTitles: [m.title.romaji, m.title.english, m.title.native, ...(m.synonyms ?? [])].filter(Boolean),
-  cover: m.coverImage?.large,
+  cover: m.coverImage?.extraLarge || m.coverImage?.large,
   description: clean(m.description),
   // Genres plus the tags most voters agree on, without spoilers.
   tags: [...(m.genres ?? []), ...(m.tags ?? []).filter(t => t.rank >= 60 && !t.isMediaSpoiler).map(t => t.name)],

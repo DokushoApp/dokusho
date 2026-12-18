@@ -82,6 +82,7 @@ const MangaCard = ({manga, isLibrary, badge, why, onHide}) => {
   const {show_favourites: favourites, default_category: defaultShelf} = useAtomValue(settingsAtom);
   const downloadSeries = useSeriesDownload();
   const [broken, setBroken] = useState(false);
+  const [loaded, setLoaded] = useState(false); // fade in, so cached and fresh covers arrive the same way
 
   const inLibrary = isInLibrary(mangaList, manga);
   const total = manga.chapters_total || 0;
@@ -109,7 +110,7 @@ const MangaCard = ({manga, isLibrary, badge, why, onHide}) => {
     <div className="group/card relative min-w-0">
     <ContextMenu>
       <ContextMenuTrigger asChild>
-        <button type="button" onClick={openDetails} className="group flex min-w-0 flex-col text-left outline-none">
+        <button type="button" onClick={openDetails} className="group flex w-full min-w-0 flex-col text-left outline-none">
           <div className="relative aspect-[2/3] w-full overflow-hidden rounded-md bg-muted shadow-[0_0_0_1px_color-mix(in_srgb,var(--foreground)_6%,transparent),0_14px_26px_-16px_rgba(0,0,0,.7)] transition-shadow group-focus-visible:ring-2 group-focus-visible:ring-ring group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-background">
             {manga.cover && !broken ? (
               <img
@@ -117,7 +118,8 @@ const MangaCard = ({manga, isLibrary, badge, why, onHide}) => {
                 alt=""
                 loading="lazy"
                 decoding="async"
-                className="size-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
+                className={`size-full object-cover transition-[transform,opacity] duration-300 ease-out group-hover:scale-[1.03] motion-reduce:transition-none ${loaded ? "opacity-100" : "opacity-0"}`}
+                onLoad={() => setLoaded(true)}
                 onError={() => setBroken(true)}
               />
             ) : null}
