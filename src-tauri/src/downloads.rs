@@ -1,7 +1,7 @@
 // src-tauri/src/downloads.rs
 // Chapters saved for offline reading, in <app data>/downloads/<source>/<series>/<chapter>/001.jpg …
-// Meant to go unnoticed: one worker, one chapter at a time, two pages in flight, each page written to disk as it
-// arrives (at most two images in memory), a short pause between pages so reading online stays quick. A chapter
+// Meant to go unnoticed: one worker, one chapter at a time, four pages in flight, each page written to disk as it
+// arrives (at most four images in memory). A chapter
 // downloads into "<chapter>.part" and is renamed when whole; done.json inside marks it complete. The queue is
 // saved (queue.json), so downloads carry on after a restart. Progress goes to the webview as "download" events.
 use std::collections::VecDeque;
@@ -11,14 +11,15 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::extensions::{image_proxy, service};
+use crate::image_cache;
 
-const PAGES_AT_ONCE: usize = 2;
-const PAUSE: Duration = Duration::from_millis(150);
+const PAGES_AT_ONCE: usize = 4;
 const EVENT_GAP: Duration = Duration::from_millis(400);
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -162,42 +163,46 @@ async fn download(s: &State, job: &Job) -> Result<usize, String> {
     let mut last_event = Instant::now() - EVENT_GAP;
     emit(s, job, "running", 0, total, None);
 
-    for (batch_start, batch) in urls.chunks(PAGES_AT_ONCE).enumerate().map(|(i, b)| (i * PAGES_AT_ONCE, b)) {
+    // A sliding window: a new page starts as soon as one lands (a batch waited for its slowest page).
+    // Owned, not borrowed: a stream of futures borrowing locals trips the spawn's Send check.
+    let (part_dir, ext_dir, src) = (part.clone(), extensions_dir.clone(), source.clone());
+    let fetches = urls.into_iter().enumerate().map(move |(n, url)| {
+        let (part, extensions_dir, source) = (part_dir.clone(), ext_dir.clone(), src.clone());
+        async move {
+            // A page already written by an earlier, interrupted run is kept.
+            if let Some(name) = fs::read_dir(&part).ok().into_iter().flatten().flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .find(|f| f.starts_with(&format!("{:03}.", n + 1)) && !f.ends_with(".tmp")) {
+                return Ok::<_, String>((n, name));
+            }
+            let (status, content_type, bytes) = image_proxy::load(&extensions_dir, &source, &url, false).await.map_err(|(_, e)| e)?;
+            if status != 200 {
+                return Err(format!("page {} answered HTTP {status}", n + 1));
+            }
+            let (content_type, bytes) = tauri::async_runtime::spawn_blocking(move || image_cache::shrink(&content_type, bytes))
+                .await.map_err(|e| e.to_string())?;
+            let name = format!("{:03}.{}", n + 1, extension(&content_type));
+            let tmp = part.join(format!("{name}.tmp"));
+            fs::write(&tmp, &bytes).map_err(|e| e.to_string())?;
+            fs::rename(&tmp, part.join(&name)).map_err(|e| e.to_string())?;
+            Ok((n, name))
+        }
+    });
+    let mut pages = futures_util::stream::iter(fetches).buffer_unordered(PAGES_AT_ONCE);
+    let mut done = 0;
+    while let Some(result) = pages.next().await {
         if s.cancel.load(Ordering::SeqCst) {
+            drop(pages);
             let _ = fs::remove_dir_all(&part);
             return Err("cancelled".into());
         }
-        let fetches = batch.iter().enumerate().map(|(i, url)| {
-            let n = batch_start + i;
-            let (part, extensions_dir, source) = (part.clone(), extensions_dir.clone(), source.clone());
-            async move {
-                // A page already written by an earlier, interrupted run is kept.
-                if let Some(name) = fs::read_dir(&part).ok().into_iter().flatten().flatten()
-                    .map(|e| e.file_name().to_string_lossy().into_owned())
-                    .find(|f| f.starts_with(&format!("{:03}.", n + 1)) && !f.ends_with(".tmp")) {
-                    return Ok::<_, String>((n, name));
-                }
-                let (status, content_type, bytes) = image_proxy::load(&extensions_dir, &source, url, false).await.map_err(|(_, e)| e)?;
-                if status != 200 {
-                    return Err(format!("page {} answered HTTP {status}", n + 1));
-                }
-                let name = format!("{:03}.{}", n + 1, extension(&content_type));
-                let tmp = part.join(format!("{name}.tmp"));
-                fs::write(&tmp, &bytes).map_err(|e| e.to_string())?;
-                fs::rename(&tmp, part.join(&name)).map_err(|e| e.to_string())?;
-                Ok((n, name))
-            }
-        });
-        for result in futures_util::future::join_all(fetches).await {
-            let (n, name) = result?;
-            names[n] = name;
-        }
-        let done = (batch_start + batch.len()).min(total);
+        let (n, name) = result?;
+        names[n] = name;
+        done += 1;
         if last_event.elapsed() >= EVENT_GAP {
             emit(s, job, "running", done, total, None);
             last_event = Instant::now();
         }
-        tokio::time::sleep(PAUSE).await;
     }
 
     let record = json!({"pages": names, "manga": job.manga, "chapter": job.chapter, "at": chrono::Utc::now().timestamp()});
