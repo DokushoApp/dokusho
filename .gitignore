@@ -27,3 +27,7 @@ graphify-out/
 .impeccable/mocks/
 .impeccable/review/
 .claude/settings.local.json
+
+# Secrets
+.env
+.env.*
