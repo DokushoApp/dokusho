@@ -1,5 +1,5 @@
 import React, {forwardRef} from "react";
-import {ArrowLeftRight, Check, ChevronDown, ExternalLink, Heart, Play, Plus} from "lucide-react";
+import {ArrowLeftRight, Check, ChevronDown, Download, ExternalLink, Heart, Play, Plus} from "lucide-react";
 import {Tooltip, TooltipContent, TooltipTrigger} from "@/components/ui/tooltip";
 import {Button} from "@/components/ui/button";
 import {Skeleton} from "@/components/ui/skeleton";
@@ -7,6 +7,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {chapterLabel} from "@/components/base/MangaCard.jsx";
+import {NEXT_COUNT} from "@/lib/chapters.js";
 import Description from "@/components/details/Description.jsx";
 import {cn} from "@/lib/utils";
 
@@ -26,7 +27,7 @@ const IconOption = ({label, children, ...props}) => (
 
 const Info = forwardRef(function Info({
   origin, title, authors, facts, tags, description, loading, lastRead, canRead, externalOnly, onRead,
-  categories, shelfId, onShelf, onAdd, onRemove, favourite, onFavourite, siteUrl, onOpenSite, onMigrate,
+  categories, shelfId, onShelf, onAdd, onRemove, favourite, onFavourite, siteUrl, onOpenSite, onMigrate, downloads, onDownload,
 }, titleRef) {
   const shelf = categories.find(c => c.id === shelfId);
   return (
@@ -74,6 +75,28 @@ const Info = forwardRef(function Info({
             {/* key: the pop replays each time it turns on */}
             <Heart key={String(favourite)} className={cn("transition-colors", favourite && "animate-heart-pop fill-shu text-shu")}/>
           </IconOption>
+        )}
+        {/* Download: what's left to fetch, counted (already downloaded and official-site chapters don't count). */}
+        {onDownload && (
+          <DropdownMenu>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" aria-label="Download chapters" className="text-muted-foreground hover:text-foreground"><Download/></Button>
+                </DropdownMenuTrigger>
+              </TooltipTrigger>
+              <TooltipContent>Download chapters</TooltipContent>
+            </Tooltip>
+            <DropdownMenuContent align="start" className="w-56">
+              <DropdownMenuLabel className="text-meta font-medium text-muted-foreground">Download</DropdownMenuLabel>
+              {[['next', `Next ${NEXT_COUNT} unread`], ['unread', 'All unread'], ['all', 'All chapters']].map(([which, label]) => (
+                <DropdownMenuItem key={which} disabled={!downloads[which]} onSelect={() => onDownload(which)}>
+                  {label}<span className="ml-auto tabular-nums text-muted-foreground">{downloads[which] || ''}</span>
+                </DropdownMenuItem>
+              ))}
+              {!downloads.all && <p className="px-2 py-1.5 text-meta text-muted-foreground">Every chapter is downloaded.</p>}
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
         {onMigrate && <IconOption label="Migrate to another source" onClick={onMigrate}><ArrowLeftRight/></IconOption>}
         {siteUrl && <IconOption label="Open on the source's site" onClick={onOpenSite}><ExternalLink/></IconOption>}

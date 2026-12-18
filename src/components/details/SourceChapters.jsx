@@ -5,7 +5,7 @@ import ChapterList from "@/components/details/ChapterList.jsx";
 import useFetchMangaChapters from "@/hooks/useFetchMangaChapters";
 import {historyAtom, lastReadOf} from "@/store/history.js";
 import {markReadAtom, preferGroupAtom, readsAtom, readsOf} from "@/store/reads.js";
-import {cancelDownload, downloadChapters, removeDownloadsAtom, useDownloadState} from "@/store/downloads.js";
+import {cancelDownload, downloadChapters, removeDownloadsAtom, useDownloadState, useIsDownloaded} from "@/store/downloads.js";
 import {openExternal} from "@/lib/sources";
 
 const NO_READS = new Set();
@@ -23,6 +23,7 @@ const SourceChapters = ({manga}) => {
   const preferGroup = useSetAtom(preferGroupAtom);
   const removeDownloads = useSetAtom(removeDownloadsAtom);
   const downloadState = useDownloadState(manga);
+  const isDownloaded = useIsDownloaded(manga);
   const {chapters, loading, error} = useFetchMangaChapters(manga);
   const open = (chapter) => chapter.externalUrl ? openExternal(chapter.externalUrl) : navigate('/reader', {state: {manga, chapter}});
   const onDownload = (list, action) => action === 'add' ? downloadChapters(manga, list)
@@ -33,7 +34,7 @@ const SourceChapters = ({manga}) => {
                  read={read} lastRead={lastRead} preferredGroup={marks?.group} onRead={open}
                  onMark={(keys, value) => markRead({manga, keys, read: value})}
                  onPreferGroup={(group) => preferGroup({manga, group})} onOpenUrl={openExternal}
-                 downloadState={downloadState} onDownload={manga.source_id === 'local' ? null : onDownload}/>
+                 downloadState={downloadState} isDownloaded={isDownloaded} onDownload={manga.source_id === 'local' ? null : onDownload}/>
   );
 };
 
