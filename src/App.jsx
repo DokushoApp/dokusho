@@ -2,6 +2,8 @@ import React, {useEffect} from "react";
 import {getCurrentWindow} from "@tauri-apps/api/window";
 import {BrowserRouter, Routes, Route} from "react-router";
 import {Provider} from "jotai";
+import {QueryClientProvider} from "@tanstack/react-query";
+import {queryClient} from "@/lib/queryClient.js";
 import Library from '@/screens/Library.jsx';
 import Browse from "@/screens/Browse.jsx";
 import History from "@/screens/History.jsx";
@@ -31,6 +33,7 @@ function useTitlebar() {
 export function App() {
   useTitlebar();
   return (
+    <QueryClientProvider client={queryClient}>
     <Provider>
       <BrowserRouter>
         <Routes>
@@ -47,6 +50,7 @@ export function App() {
         </Routes>
       </BrowserRouter>
     </Provider>
+    </QueryClientProvider>
   );
 }
 

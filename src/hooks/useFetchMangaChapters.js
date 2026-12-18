@@ -1,40 +1,16 @@
-import {useEffect, useState} from 'react';
-import {callSource} from '@/lib/sources';
+import {useQuery} from '@tanstack/react-query';
+import {sourceQuery} from '@/lib/queryClient.js';
 
-// Last chapter list per series, so a revisit (Back from the reader) renders at once; refreshed on every visit.
-// shortcut: grows for the whole session, cap it if memory ever shows up.
-const cache = new Map();
 const LOCAL = [{id: 'local', number: 1, title: '', volume: 'Local'}];
+const NONE = [];
 
-/** All chapters of `manga`, newest first, as the source returns them. */
+/** All chapters of `manga`, newest first, as the source returns them, through the answer cache (lib/queryClient.js). */
 const useFetchMangaChapters = (manga) => {
-  const key = `${manga?.source_id}:${manga?.id}`;
-  const [chapters, setChapters] = useState(() => manga?.source_id === 'local' ? LOCAL : cache.get(key) || []);
-  const [loading, setLoading] = useState(() => Boolean(manga?.source_id) && manga.source_id !== 'local' && !cache.has(key));
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    if (!manga?.source_id) return;
-    if (manga.source_id === 'local') {
-      setChapters(LOCAL);
-      return;
-    }
-    let cancelled = false;
-    setChapters(cache.get(key) || []);
-    setLoading(!cache.has(key));
-    setError(null);
-    callSource(manga.source_id, 'getChapters', manga.id)
-      .then(res => {
-        if (cancelled) return;
-        cache.set(key, res || []);
-        setChapters(res || []);
-      })
-      .catch(err => !cancelled && setError(String(err)))
-      .finally(() => !cancelled && setLoading(false));
-    return () => { cancelled = true; };
-  }, [key]);
-
-  return {chapters, loading, error};
+  const local = manga?.source_id === 'local';
+  const remote = Boolean(manga?.source_id) && !local;
+  const {data, isLoading, error, isFetching, dataUpdatedAt, refetch} = useQuery({...sourceQuery(manga?.source_id, 'getChapters', manga?.id), enabled: remote});
+  return {chapters: local ? LOCAL : data || NONE, loading: isLoading, error: error ? String(error) : null,
+    checking: remote && isFetching, checkedAt: dataUpdatedAt, check: remote ? refetch : null};
 };
 
 export default useFetchMangaChapters;

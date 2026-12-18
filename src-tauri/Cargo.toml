@@ -50,6 +50,7 @@ rusqlite = { version = "0.44", features = ["bundled"] }
 # Open manga databases + tracker logins (src/open_data.rs): pacing, and tokens in the system keychain.
 tokio = { version = "1", features = ["time", "rt"] }
 keyring = { version = "3.6", features = ["apple-native", "windows-native", "linux-native"] }
+redb = "5.0.1"
 
 # macOS: centre the window buttons on the app's 52px top strip (src/window_buttons.rs). Same versions Tauri already uses.
 [target.'cfg(target_os = "macos")'.dependencies]

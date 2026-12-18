@@ -21,7 +21,9 @@ import {checkWhereAtom, forgetWhereAtom, foundIn, libraryMatches, whereAtom, whe
 import {useMangaLibrary} from '@/hooks/useMangaLibrary.js';
 import {sameManga} from '@/lib/sameManga.js';
 import {imageUrl, openExternal} from '@/lib/sources';
-import {callDb, dbName} from '@/lib/opendata/index.js';
+import {dbName} from '@/lib/opendata/index.js';
+import {useQuery} from '@tanstack/react-query';
+import {dbQuery} from '@/lib/queryClient.js';
 import {logEvent} from '@/lib/events.js';
 import {cn} from '@/lib/utils';
 
@@ -98,8 +100,7 @@ export default function SeriesInfo() {
   const where = useAtomValue(whereAtom)[item ? whereKey(item) : ''];
   const checkWhere = useSetAtom(checkWhereAtom);
   const forgetWhere = useSetAtom(forgetWhereAtom);
-  const [details, setDetails] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const {data: details, isLoading: loading} = useQuery({...dbQuery(item?.source_id, 'getDetails', item?.id), enabled: Boolean(item)});
   const [searching, setSearching] = useState(false);
   const [shown, setShown] = useState(null); // the copy whose chapters show, when picked by hand
 
@@ -108,12 +109,6 @@ export default function SeriesInfo() {
     if (!item) return;
     logEvent('opened', {source_id: item.source_id, id: item.id});
     checkWhere({item, first: true});
-    let live = true;
-    callDb(item.source_id, 'getDetails', item.id)
-      .then(d => live && setDetails(d))
-      .catch(() => {})
-      .finally(() => live && setLoading(false));
-    return () => { live = false; };
   }, [item?.source_id, item?.id]);
 
   if (!item) return <Screen><p className="py-16 text-sm text-muted-foreground">Open a series from Explore.</p></Screen>;
