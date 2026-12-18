@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useState} from "react";
-import {useAtom, useAtomValue} from "jotai";
+import {useAtom, useAtomValue, useSetAtom} from "jotai";
 import {invoke} from "@tauri-apps/api/core";
 import {RefreshCw, Search, Trash2} from "lucide-react";
 
@@ -8,10 +8,12 @@ import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {Skeleton} from "@/components/ui/skeleton";
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
-import {CONTROL, SettingsSection} from "@/components/settings/SettingRow.jsx";
+import SettingRow, {CONTROL, SettingsGroup, SettingsSection} from "@/components/settings/SettingRow.jsx";
 import Segmented from "@/components/base/Segmented.jsx";
 import {activeReposAtom, communitySourcesAtom, saveSettingsAtom, showNsfwAtom} from "@/store/settings";
 import {loadExtensionsAtom} from "@/store/extensions";
+import {exploreAtom, updateExploreAtom} from "@/store/explore.js";
+import {DATABASES} from "@/lib/opendata/index.js";
 import useRepoSources, {siteOf} from "@/hooks/useRepoSources.js";
 
 const languageNames = new Intl.DisplayNames(["en"], {type: "language"});
@@ -42,13 +44,38 @@ const SourceRow = ({source, down, meta, children}) => (
   </li>
 );
 
+/** Sources → Content; Settings search shows it too. */
+export const SourceContent = () => {
+  const [showNsfw, setShowNsfw] = useAtom(showNsfwAtom);
+  const [, saveSettings] = useAtom(saveSettingsAtom);
+  const database = useAtomValue(exploreAtom).database ?? "all";
+  const updateExplore = useSetAtom(updateExploreAtom);
+  return (
+    <SettingsGroup title="Content">
+      <SettingRow label="Show 18+ sources" htmlFor="show-nsfw" keywords="nsfw adult mature"
+                  description="List sources marked 18+ under Available. Installed ones always show.">
+        <Switch id="show-nsfw" checked={showNsfw} onCheckedChange={v => { setShowNsfw(v); saveSettings(); }}/>
+      </SettingRow>
+      <SettingRow label="Explore lists series from" htmlFor="explore-db" keywords="explore databases anilist mangaupdates kitsu myanimelist mal"
+                  description="Where Explore finds series to show. They're matched to your sources when you open them.">
+        <Select value={database} onValueChange={v => updateExplore(x => ({...x, database: v}))}>
+          <SelectTrigger id="explore-db" className={CONTROL}><SelectValue/></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All databases</SelectItem>
+            {DATABASES.map(d => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </SettingRow>
+    </SettingsGroup>
+  );
+};
+
 const Empty = ({children}) => <p className="border-b py-5 text-sm text-muted-foreground">{children}</p>;
 
 const ExtensionSettings = ({go}) => {
   const repos = useAtomValue(activeReposAtom);
   const community = useAtomValue(communitySourcesAtom);
-  const [showNsfw, setShowNsfw] = useAtom(showNsfwAtom);
-  const [, saveSettings] = useAtom(saveSettingsAtom);
+  const showNsfw = useAtomValue(showNsfwAtom);
   const [installed, reloadInstalled] = useAtom(loadExtensionsAtom);
   const {available, results, loading, refresh, sites, checking, checkSites} = useRepoSources(repos);
 
@@ -139,12 +166,6 @@ const ExtensionSettings = ({go}) => {
             {languages.map(l => <SelectItem key={l} value={l}>{languageName(l)}</SelectItem>)}
           </SelectContent>
         </Select>
-        {current === "available" && (
-          <label htmlFor="show-nsfw" className="flex h-9 items-center gap-2 text-sm font-medium text-muted-foreground">
-            <Switch id="show-nsfw" checked={showNsfw} onCheckedChange={v => { setShowNsfw(v); setTimeout(() => saveSettings(), 0); }}/>
-            Show 18+
-          </label>
-        )}
       </div>
 
       <p className="pt-5 pb-2 text-meta text-muted-foreground">{status}</p>
@@ -184,11 +205,11 @@ const ExtensionSettings = ({go}) => {
       ) : shown.length === 0 ? (
         <Empty>
           {repos.length === 0 ? (community
-              ? <>No repos yet. <Button variant="link" className="h-auto px-0" onClick={() => go("advanced")}>Add one in Advanced</Button></>
-              : <>Community sources are off. <Button variant="link" className="h-auto px-0" onClick={() => go("advanced")}>Turn them on in Advanced</Button></>)
+              ? <>No repos yet. <Button variant="link" className="h-auto px-0" onClick={() => go("repos")}>Add one in Repos</Button></>
+              : <>Community sources are off. <Button variant="link" className="h-auto px-0" onClick={() => go("repos")}>Turn them on in Repos</Button></>)
             : failedRepos === repos.length ? (community
-              ? "None of your repos could be loaded. Check the addresses in Advanced, or try again."
-              : <>The official source list couldn't be loaded. <Button variant="link" className="h-auto px-0" onClick={() => go("advanced")}>Turn on community sources in Advanced</Button> to add another repo.</>)
+              ? "None of your repos could be loaded. Check the addresses in Repos, or try again."
+              : <>The official source list couldn't be loaded. <Button variant="link" className="h-auto px-0" onClick={() => go("repos")}>Turn on community sources in Repos</Button> to add another repo.</>)
             : filtering ? "No sources match. Try another name or language."
             : down.length ? "Every other source's site isn't responding right now."
             : "Every source in your repos is installed."}
@@ -209,6 +230,8 @@ const ExtensionSettings = ({go}) => {
           {showDown ? `Hide ${down.length} not responding` : `Show ${down.length} whose site isn't responding`}
         </Button>
       )}
+
+      <div className="mt-10"><SourceContent/></div>
     </SettingsSection>
   );
 };

@@ -15,7 +15,7 @@ const clampZoom = (z) => Math.round(Math.min(2, Math.max(0.5, z)) * 10) / 10;
  *  `prefs` are this series' reader prefs (useSeriesReaderPrefs): changes here apply to this series only. */
 const MangaReader = ({pages, manga, chapter, prefs, initialPage = 0, prevChapter, nextChapter, onOpenChapter, onClose, onProgress}) => {
   const {mode, layout, fit, zoom} = prefs;
-  const advanced = useAtomValue(settingsAtom); // Settings → Advanced: the same for every series
+  const advanced = useAtomValue(settingsAtom); // Settings → Reader and Advanced: the same for every series
   const background = {black: '#000', white: '#fff'}[advanced.reader_background];
   const pageStyle = advanced.reader_dim > 0 ? {filter: `brightness(${1 - advanced.reader_dim})`} : undefined;
 
@@ -33,18 +33,18 @@ const MangaReader = ({pages, manga, chapter, prefs, initialPage = 0, prevChapter
 
   // Save the position 1s after the last turn (not on every turn), and on leaving.
   const save = useRef();
-  save.current = () => onProgress(page);
+  save.current = () => onProgress(page, Math.min(page + step, total) >= total); // two-page spreads end before total - 1
   useEffect(() => { const t = setTimeout(() => save.current(), 1000); return () => clearTimeout(t); }, [page]);
   useEffect(() => () => save.current(), []);
 
-  // Chrome shows on open and on pointer movement near the top, then recedes after 2s idle.
+  // Chrome shows on open and on pointer movement near the top, then recedes after the chosen delay (default 2s).
   const [chrome, setChrome] = useState(true);
   const hideTimer = useRef();
   const overBar = useRef(false);
   const showChrome = () => {
     setChrome(true);
     clearTimeout(hideTimer.current);
-    hideTimer.current = setTimeout(() => !overBar.current && setChrome(false), 2000);
+    hideTimer.current = setTimeout(() => !overBar.current && setChrome(false), advanced.reader_chrome_delay);
   };
   useEffect(() => { showChrome(); return () => clearTimeout(hideTimer.current); }, []);
 
@@ -110,7 +110,7 @@ const MangaReader = ({pages, manga, chapter, prefs, initialPage = 0, prevChapter
       ) : end ? (
         <div className="flex h-full items-center justify-center" onClick={onPageClick}>{endPanel(end, true)}</div>
       ) : (
-        <PagedView pages={pages} page={page} double={double} rtl={rtl} fit={fit} zoom={zoom} preload={advanced.reader_preload} pageStyle={pageStyle} scrollRef={scrollRef} onClick={onPageClick}/>
+        <PagedView pages={pages} page={page} double={double} rtl={rtl} fit={fit} zoom={zoom} preload={advanced.reader_preload} padding={advanced.reader_padding} pageStyle={pageStyle} scrollRef={scrollRef} onClick={onPageClick}/>
       )}
 
       <ReaderChrome

@@ -1,5 +1,9 @@
+mod db;
 mod library;
 mod extensions;
+mod open_data;
+mod image_cache;
+mod downloads;
 #[cfg(target_os = "macos")]
 mod window_buttons;
 
@@ -23,11 +27,35 @@ pub fn run() {
                     });
                 }
             }
-            let _ = app;
+            db::init(app.handle())?;
+            downloads::init(app.handle())?;
+            {
+                use tauri::Manager;
+                if let Ok(cache) = app.path().app_cache_dir() {
+                    image_cache::init(cache.join("images"));
+                }
+            }
             Ok(())
         })
         .register_asynchronous_uri_scheme_protocol(extensions::image_proxy::SCHEME, extensions::image_proxy::handle)
         .invoke_handler(tauri::generate_handler![
+            db::store_read,
+            db::store_write,
+            db::series_put,
+            db::series_all,
+            db::event_add,
+            db::events_by_series,
+            open_data::open_data,
+            open_data::tracker_login,
+            open_data::tracker_logout,
+            image_cache::image_cache_size,
+            image_cache::image_cache_clear,
+            downloads::download_add,
+            downloads::download_cancel,
+            downloads::download_remove,
+            downloads::downloads_list,
+            downloads::download_pages,
+
             // Library Commands
             library::import_manga_folder,
             library::import_manga_cbz,

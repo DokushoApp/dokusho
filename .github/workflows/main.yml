@@ -2,36 +2,37 @@ name: 'publish'
 
 on:
   workflow_dispatch:
-  pull_request_target:
-    branches:
-      - main
-    types: [ closed ]
-
   push:
     branches:
       - main
+  pull_request:
 
 jobs:
-  if_merged:
-    if: github.event.pull_request.merged == true
-    runs-on: ubuntu-latest
-    outputs:
-      merged: ${{ steps.check.outputs.merged }}
+  test:
+    runs-on: ubuntu-22.04
     steps:
-      - name: Check if PR was merged
-        id: check
+      - uses: actions/checkout@v4
+      - name: install dependencies
         run: |
-          echo "PR was merged successfully"
-          echo "merged=true" >> $GITHUB_OUTPUT
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+      - name: JS tests
+        run: node --test src/lib/*.test.js
+      - name: Rust tests
+        # generate_context! needs frontendDist (../dist) to exist; the tests don't need its contents
+        run: mkdir -p ../dist && cargo test --lib
+        working-directory: src-tauri
 
   publish-tauri:
-    needs: [if_merged]
-    if: |
-      always() && (
-        (github.event_name == 'pull_request_target' && needs.if_merged.result == 'success') ||
-        github.event_name == 'push' ||
-        github.event_name == 'workflow_dispatch'
-      )
+    needs: [test]
+    if: github.event_name != 'pull_request'
     permissions:
       contents: write
     strategy:

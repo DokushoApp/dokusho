@@ -1,6 +1,6 @@
-import React, {useEffect, useMemo, useRef} from "react";
+import React, {useEffect, useMemo, useRef, useState} from "react";
 import {useNavigate} from "react-router";
-import {Archive, FolderOpen, Plus, Search} from "lucide-react";
+import {Archive, FolderOpen, Plus} from "lucide-react";
 import {open} from '@tauri-apps/plugin-dialog';
 import {invoke} from '@tauri-apps/api/core';
 import {atom, useAtom, useAtomValue, useSetAtom} from "jotai";
@@ -11,11 +11,11 @@ import {categoriesAtom, saveSettingsAtom, settingsAtom} from "@/store/settings";
 import {activeShelfAtom, libraryAtom, libraryShelfAtom} from "@/store/library.js";
 import {useMangaLibrary} from "@/hooks/useMangaLibrary.js";
 import {Button} from "@/components/ui/button";
-import {Input} from "@/components/ui/input";
 import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger} from "@/components/ui/dropdown-menu";
 import MangaCard from "@/components/base/MangaCard.jsx";
-import ScreenHeader, {gridClass, Screen} from "@/components/base/ScreenHeader.jsx";
+import ScreenHeader, {useGridClass, Screen} from "@/components/base/ScreenHeader.jsx";
 import ShelfChips from "@/components/base/ShelfChips.jsx";
+import SearchField from "@/components/base/SearchField.jsx";
 
 const defaultCategoryAtom = focusAtom(settingsAtom, optic => optic.prop("default_category"));
 const mangaAtom = focusAtom(libraryAtom, optic => optic.prop("manga"));
@@ -24,6 +24,7 @@ const FAVOURITES = "favourites";
 const queryAtom = atom(""); // survives leaving the screen, so Back finds the same search
 
 function Library() {
+  const gridClass = useGridClass();
   const navigate = useNavigate();
   const mangaList = useAtomValue(mangaAtom);
   const categories = useAtomValue(categoriesAtom);
@@ -35,6 +36,7 @@ function Library() {
   const activeTab = useAtomValue(activeShelfAtom);
   const [query, setQuery] = useAtom(queryAtom);
   const searchRef = useRef(null);
+  const [importError, setImportError] = useState(null);
 
   const importCategory = activeTab === CONTINUE || activeTab === FAVOURITES ? defaultCategory : activeTab;
 
@@ -56,13 +58,13 @@ function Library() {
   );
 
   // Every chip can be dragged into place (ShelfChips). Continue and Favourites keep the places saved in
-  // library_tab_order; shelves fill the rest in their own order, the one Settings → General shows (lib/tabOrder.js).
+  // library_tab_order; shelves fill the rest in their own order, the one Settings → Shelves shows (lib/tabOrder.js).
   const shelfIds = categories.map(c => c.id);
   const order = orderTabs([CONTINUE, FAVOURITES], shelfIds, tabOrder);
   const moveTab_ = (from, to) => {
     const next = moveTab(order, from, to, shelfIds);
     setSettings(s => ({...s, library_tab_order: next.order, categories: next.shelves.map(id => categories.find(c => c.id === id))}));
-    setTimeout(() => saveSettings(), 0);
+    saveSettings();
   };
 
   const byId = {
@@ -79,6 +81,7 @@ function Library() {
     .filter(m => !query || m.title.toLowerCase().includes(query.toLowerCase()));
 
   const importManga = async (kind) => {
+    setImportError(null);
     try {
       const selected = await open(kind === "cbz"
         ? {multiple: false, title: "Import a CBZ file", filters: [{name: "Comic Book Archive", extensions: ["cbz"]}]}
@@ -90,7 +93,7 @@ function Library() {
       const title = kind === "cbz" ? name.replace(/\.cbz$/i, "") : name;
       await addMangaToLibrary({...imported, title, source_id: "local"}, importCategory);
     } catch (err) {
-      console.error("Import failed:", err);
+      setImportError(`Import failed: ${err}`);
     }
   };
 
@@ -100,18 +103,11 @@ function Library() {
         title="Library"
         meta={`${mangaList.length} series${inProgress.length ? ` · ${inProgress.length} in progress` : ""}`}
       >
-        <div className="relative w-56 @max-3xl:w-40">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-dim"/>
-          <Input
-            ref={searchRef}
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-            placeholder="Search library"
-            aria-label="Search library"
-            className="pr-12 pl-9"
-          />
-          <kbd className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 rounded border px-1.5 py-0.5 text-[11px] text-dim @max-3xl:hidden">⌘K</kbd>
+        <div className="min-w-0 flex-1">
+          <ShelfChips label="Shelves" items={tabs} value={activeTab} onChange={setTab} onReorder={moveTab_}/>
         </div>
+        <SearchField ref={searchRef} value={query} onChange={e => setQuery(e.target.value)} className="w-56 @max-3xl:w-40"
+                     placeholder="Search library" label="Search library" hint="⌘K"/>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline"><Plus/>Import</Button>
@@ -123,7 +119,7 @@ function Library() {
         </DropdownMenu>
       </ScreenHeader>
 
-      <ShelfChips label="Shelves" items={tabs} value={activeTab} onChange={setTab} onReorder={moveTab_}/>
+      {importError && <p role="alert" className="text-sm text-destructive">{importError}</p>}
 
       {shown.length > 0 ? (
         <div className={gridClass}>

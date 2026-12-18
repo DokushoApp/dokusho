@@ -1,43 +1,156 @@
-import React, {useState} from "react";
+import React, {useLayoutEffect, useRef, useState} from "react";
+import {ChevronDown, Search} from "lucide-react";
 import {useLocation} from "react-router";
-import GeneralSettings from "@/components/settings/GeneralSettings";
+import AppearanceSettings from "@/components/settings/AppearanceSettings";
+import LibrarySettings, {DefaultShelf} from "@/components/settings/LibrarySettings";
+import ShelfList from "@/components/settings/ShelfList";
 import ReaderSettings from "@/components/settings/ReaderSettings";
-import ExtensionSettings from "@/components/settings/ExtensionSettings";
-import AdvancedSettings from "@/components/settings/AdvancedSettings";
+import ExtensionSettings, {SourceContent} from "@/components/settings/ExtensionSettings";
+import RepoSettings from "@/components/settings/RepoSettings";
+import TrackingSettings from "@/components/settings/TrackingSettings";
+import AdvancedSettings, {ReaderOptions} from "@/components/settings/AdvancedSettings";
 import AboutSettings from "@/components/settings/AboutSettings";
 import ScreenHeader, {Screen} from "@/components/base/ScreenHeader.jsx";
 import UnderlineTabs from "@/components/base/UnderlineTabs.jsx";
-import {SettingsGroup, SettingsSection} from "@/components/settings/SettingRow.jsx";
+import {Button} from "@/components/ui/button";
+import SearchField from "@/components/base/SearchField.jsx";
+import {DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger} from "@/components/ui/dropdown-menu";
+import SettingRow, {SettingsGroup, SettingsQuery, SettingsSection} from "@/components/settings/SettingRow.jsx";
 
 // The reader's in-page panel shows the same rows, so the group lives here, not in ReaderSettings.
 const ReaderTab = () => (
   <SettingsSection>
-    <SettingsGroup title="Defaults" description="Every series starts with these. Changes made in the reader apply to that series only, and webtoons switch to vertical scrolling by themselves.">
+    <SettingsGroup title="New series start with" description="Every series starts with these. Changes made in the reader apply to that series only, and webtoons switch to vertical scrolling by themselves.">
       <ReaderSettings/>
+    </SettingsGroup>
+    <ReaderOptions/>
+  </SettingsSection>
+);
+
+const ShelvesTab = () => (
+  <SettingsSection>
+    <SettingsGroup title="New series">
+      <DefaultShelf/>
+    </SettingsGroup>
+    <SettingsGroup title="Your shelves" description="Drag to reorder. Click a name to rename it.">
+      <ShelfList/>
     </SettingsGroup>
   </SettingsSection>
 );
 
 const TABS = [
-  {id: "general", label: "General", Panel: GeneralSettings},
+  {id: "appearance", label: "Appearance", Panel: AppearanceSettings},
+  {id: "library", label: "Library", Panel: LibrarySettings},
+  {id: "shelves", label: "Shelves", Panel: ShelvesTab},
   {id: "reader", label: "Reader", Panel: ReaderTab},
   {id: "sources", label: "Sources", Panel: ExtensionSettings},
+  {id: "repos", label: "Repos", Panel: RepoSettings},
+  {id: "tracking", label: "Tracking", Panel: TrackingSettings},
   {id: "advanced", label: "Advanced", Panel: AdvancedSettings},
   {id: "about", label: "About", Panel: AboutSettings},
 ];
 
+/** Every tab's matching rows, live, under the tab's name. A tab whose name matches shows whole (Sources: its
+ *  options and a way in, not its list). Tabs and groups with no match hide (SettingRow.jsx). */
+const SearchResults = ({query, go}) => (
+  <div className="flex max-w-4xl flex-col gap-10 [&:not(:has([data-setting]))_[data-empty]]:block">
+    {TABS.map(({id, label, Panel}) => (
+      <section key={id} className="flex flex-col [&:not(:has([data-setting]))]:hidden">
+        <h2 className="text-xs font-bold tracking-[0.14em] text-dim uppercase">{label}</h2>
+        <SettingsQuery.Provider value={id !== "sources" && label.toLowerCase().includes(query) ? "" : query}>
+          {id === "sources" ? (
+            <SettingsSection>
+              <SourceContent/>
+              <SettingRow label="Manage sources" description="Install, update or remove sources." keywords="sources extensions install update remove">
+                <Button size="sm" variant="outline" onClick={() => go("sources")}>Open Sources</Button>
+              </SettingRow>
+            </SettingsSection>
+          ) : <Panel go={go}/>}
+        </SettingsQuery.Provider>
+      </section>
+    ))}
+    <p data-empty className="hidden text-sm text-muted-foreground">No settings match “{query}”. Try another word.</p>
+  </div>
+);
+
 const SettingsScreen = () => {
   const {state} = useLocation();
-  const [tab, setTab] = useState(state?.tab ?? "general");
+  const [tab, setTab] = useState(state?.tab ?? "appearance");
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
   const {Panel} = TABS.find(t => t.id === tab) ?? TABS[0];
+  const [searchOpen, setSearchOpen] = useState(false); // when the field doesn't fit, it takes the whole row
+  const current = TABS.find(t => t.id === tab) ?? TABS[0];
+  const go = (id) => { setQuery(""); setSearchOpen(false); setTab(id); };
+  const closeSearch = () => { setQuery(""); setSearchOpen(false); };
+
+  // The row's layout comes from the real width of the tab labels, not a guessed breakpoint, so no tab is ever cut
+  // off: "wide" = tabs + the open field fit; "tabs" = tabs + the search button fit; "menu" = not even the tabs fit.
+  const rowRef = useRef(null);
+  const labelsRef = useRef(null);
+  const [fit, setFit] = useState("wide");
+  useLayoutEffect(() => {
+    const row = rowRef.current, labels = labelsRef.current;
+    const update = () => {
+      const need = labels.scrollWidth + 4 + 16; // the labels (all bold, as the chosen one is), a little air, the gap
+      setFit(row.clientWidth >= need + 192 ? "wide" : row.clientWidth >= need + 36 ? "tabs" : "menu");
+    };
+    update();
+    const ro = new ResizeObserver(update); // the row resizes with the window and sidebar; labels when fonts load
+    ro.observe(row);
+    ro.observe(labels);
+    return () => ro.disconnect();
+  }, []);
+  const fieldRow = (searchOpen || Boolean(query)) && fit !== "wide"; // typed text stays in view if the row narrows
+
   return (
     <Screen>
-      <ScreenHeader title="Settings"/>
-      {/* Same width as the setting rows (SettingsSection, 48rem), so the strip's line ends where the content does. */}
-      <div className="max-w-3xl">
-        <UnderlineTabs label="Settings sections" items={TABS} value={tab} onChange={setTab}/>
-      </div>
-      <Panel go={setTab}/>
+      {/* Redo A "Tabs that adapt" (DESIGN.md → Settings screen). The search button swaps the row for a full-width
+          field with Cancel. Nothing overlaps or hides. */}
+      <ScreenHeader title="Settings" barClassName="pt-3">
+        <div ref={rowRef} className="relative flex w-full max-w-4xl items-end gap-4">
+          <div ref={labelsRef} aria-hidden className="invisible absolute top-0 left-0 flex w-max gap-5 text-sm font-bold whitespace-nowrap">
+            {TABS.map(t => <span key={t.id}>{t.label}</span>)}
+          </div>
+          {fieldRow ? (
+            <div className="flex flex-1 items-center gap-2 pb-2">
+              <SearchField className="flex-1" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search settings"
+                           label="Search settings" autoFocus onKeyDown={e => e.key === "Escape" && closeSearch()}/>
+              <Button variant="ghost" onClick={closeSearch}>Cancel</Button>
+            </div>
+          ) : (
+            <>
+              {fit === "menu" ? (
+                <div className="flex-1 pb-2">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="secondary" className="rounded-full font-bold">{q ? "Search results" : current.label}<ChevronDown/></Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="w-52">
+                      <DropdownMenuRadioGroup value={q ? "" : tab} onValueChange={go}>
+                        {TABS.map(t => <DropdownMenuRadioItem key={t.id} value={t.id}>{t.label}</DropdownMenuRadioItem>)}
+                      </DropdownMenuRadioGroup>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              ) : (
+                <div className="min-w-0 flex-1">
+                  <UnderlineTabs label="Settings sections" className="gap-5" items={TABS} value={q ? null : tab} onChange={go}/>
+                </div>
+              )}
+              {fit === "wide" ? (
+                <SearchField className="mb-2 w-48" value={query} onChange={e => setQuery(e.target.value)}
+                             placeholder="Search settings" label="Search settings" onKeyDown={e => e.key === "Escape" && setQuery("")}/>
+              ) : (
+                <Button size="icon" variant="ghost" className="mb-2 rounded-full" onClick={() => setSearchOpen(true)} aria-label="Search settings">
+                  <Search/>
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+      </ScreenHeader>
+      {q ? <SearchResults query={q} go={go}/> : <Panel go={go}/>}
     </Screen>
   );
 };

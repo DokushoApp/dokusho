@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { useAtom } from "jotai";
 import { mangaListAtom, saveLibraryAtom } from "@/store/library.js";
 import { useCallback } from "react";
+import {logEvent} from "@/lib/events.js";
 import { nanoid } from "nanoid";
 import { sameManga } from "@/lib/sameManga.js";
 
@@ -13,87 +14,18 @@ export function useMangaLibrary() {
   const [mangaList, setMangaList] = useAtom(mangaListAtom);
   const [, saveLibrary] = useAtom(saveLibraryAtom);
 
-  /**
-   * Add a manga to the library
-   * @param {Object} manga - The manga to add
-   * @param {string} categoryId - The category id to add the manga to
-   * @returns {Promise<boolean>} Success status
-   */
+  /** Add `manga` to shelf `categoryId`, or move it there when it's already in the library. */
   const addMangaToLibrary = useCallback(async (manga, categoryId) => {
     try {
-      // Check if manga already exists
-      const existingManga = mangaList.find(m => sameManga(m, manga));
-
-      if (existingManga) {
-        // Update existing manga
-        const updatedList = mangaList.map(m =>
-          m === existingManga
-            ? { ...m, category: categoryId, updated_at: new Date().toISOString() }
-            : m
-        );
-
-        setMangaList(updatedList);
-      } else {
-        // Create a new manga entry
-        const newManga = {
-          id: manga.id || nanoid(),
-          title: manga.title,
-          cover: manga.cover,
-          category: categoryId,
-          progress: 0,
-          last_read: null,
-          path: manga.path || '',
-          source_id: manga.source_id || 'local',
-          description: manga.description || '',
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString()
-        };
-
-        setMangaList([...mangaList, newManga]);
-      }
-
-      // Save to storage
+      const now = new Date().toISOString();
+      if (!mangaList.some(m => sameManga(m, manga))) logEvent("added", manga);
+      setMangaList(mangaList.some(m => sameManga(m, manga))
+        ? mangaList.map(m => sameManga(m, manga) ? {...m, category: categoryId, updated_at: now} : m)
+        : [...mangaList, newEntry(manga, categoryId, now)]);
       await saveLibrary();
       return true;
-
     } catch (error) {
       console.error("Error adding manga to library:", error);
-      return false;
-    }
-  }, [mangaList, setMangaList, saveLibrary]);
-
-  /**
-   * Update a manga's category
-   * @param {Object} manga - The manga to update
-   * @param {string} categoryId - The new category id
-   * @returns {Promise<boolean>} Success status
-   */
-  const updateMangaCategory = useCallback(async (manga, categoryId) => {
-    try {
-      const mangaIndex = mangaList.findIndex(m => sameManga(m, manga));
-
-      if (mangaIndex === -1) {
-        console.error(`Manga ${manga.source_id}:${manga.id} not found`);
-        return false;
-      }
-
-      // Create updated list
-      const updatedList = [...mangaList];
-      updatedList[mangaIndex] = {
-        ...updatedList[mangaIndex],
-        category: categoryId,
-        updated_at: new Date().toISOString()
-      };
-
-      // Update state
-      setMangaList(updatedList);
-
-      // Save to storage
-      await saveLibrary();
-      return true;
-
-    } catch (error) {
-      console.error("Error updating manga category:", error);
       return false;
     }
   }, [mangaList, setMangaList, saveLibrary]);
@@ -107,6 +39,7 @@ export function useMangaLibrary() {
     try {
       // Remove from state
       const updatedList = mangaList.filter(m => !sameManga(m, manga));
+      logEvent("removed", manga);
       setMangaList(updatedList);
 
       // If it's a local manga, delete the files
@@ -158,22 +91,24 @@ export function useMangaLibrary() {
     const exists = mangaList.some(m => sameManga(m, manga));
     setMangaList(exists
       ? mangaList.map(m => sameManga(m, manga) ? {...m, favourite, updated_at: now} : m)
-      : [...mangaList, {
-          id: manga.id, title: manga.title, cover: manga.cover, category: categoryId, favourite,
-          progress: 0, last_read: null, path: manga.path || '', source_id: manga.source_id || 'local',
-          description: manga.description || '', created_at: now, updated_at: now,
-        }]);
+      : [...mangaList, {...newEntry(manga, categoryId, now), favourite}]);
     await saveLibrary();
   }, [mangaList, setMangaList, saveLibrary]);
 
   return {
     setFavourite,
     addMangaToLibrary,
-    updateMangaCategory,
     deleteMangaFromLibrary,
     markChapterRead
   };
 }
+
+/** A new library entry for `manga` on shelf `categoryId`. */
+const newEntry = (manga, categoryId, now) => ({
+  id: manga.id || nanoid(), title: manga.title, cover: manga.cover, category: categoryId,
+  progress: 0, last_read: null, path: manga.path || '', source_id: manga.source_id || 'local',
+  description: manga.description || '', created_at: now, updated_at: now,
+});
 
 /**
  * Check if a manga is in the library - Utility function that needs to be used with the hook

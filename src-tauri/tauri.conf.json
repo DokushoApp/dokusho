@@ -32,7 +32,8 @@
       "assetProtocol": {
         "enable": true,
         "scope": [
-          "$APPDATA/library/**"
+          "$APPDATA/library/**",
+          "$APPDATA/downloads/**"
         ]
       },
       "csp": {

@@ -4,25 +4,30 @@ description: A desktop manga reader. Black lacquer with an orange lining.
 colors:
   lacquer: "#0E0C0B"
   lacquer-raised: "#161311"
-  lacquer-popover: "#1A1715"
-  lacquer-hover: "#1F1B18"
-  seam: "#2A2522"
-  seam-input: "#342E2A"
+  lacquer-popover: "#1B1816"
+  lacquer-hover: "#1A1816"
+  seam: "#252321"
+  field-edge: "#736F6B"
   bone: "#EDE7DF"
   ash: "#A39B91"
-  dim: "#857D75"
+  dim: "#8F887F"
   shu: "#D25837"
+  shu-soft: "#301B15"
+  shu-soft-text: "#E39B84"
   paper: "#F6F5F2"
   paper-raised: "#FFFFFF"
-  paper-hover: "#ECE9E4"
-  seam-light: "#E3DFD9"
+  paper-hover: "#E4E3E0"
+  seam-light: "#D5D4D1"
+  field-edge-light: "#7D7A78"
   ink: "#171412"
-  ash-light: "#69625B"
-  dim-light: "#736C64"
+  ash-light: "#5F5851"
+  dim-light: "#706963"
   shu-light: "#BD4A2B"
+  shu-soft-light: "#F1DDD6"
+  shu-soft-text-light: "#8B3C26"
   cream: "#F2E8DE"
-  destructive: "#E8553A"
-  destructive-light: "#B8341D"
+  destructive: "#FF6B5E"
+  destructive-light: "#C42B2B"
 typography:
   display:
     fontFamily: "Zen Kaku Gothic New, Hiragino Sans, Yu Gothic UI, system-ui, sans-serif"
@@ -69,8 +74,8 @@ spacing:
   grid-y: "32px"
 components:
   button-primary:
-    backgroundColor: "{colors.bone}"
-    textColor: "{colors.lacquer}"
+    backgroundColor: "{colors.shu-soft}"
+    textColor: "{colors.shu-soft-text}"
     typography: "{typography.body}"
     rounded: "{rounded.lg}"
     height: "36px"
@@ -105,8 +110,8 @@ components:
     textColor: "{colors.bone}"
     typography: "{typography.body}"
   nav-item-active:
-    backgroundColor: "{colors.bone}"
-    textColor: "{colors.lacquer}"
+    backgroundColor: "{colors.shu-soft}"
+    textColor: "{colors.shu-soft-text}"
     rounded: "{rounded.md}"
     height: "36px"
   cover:
@@ -197,7 +202,7 @@ Five colours per theme version (background, surface, text, secondary text, accen
 - **Details:** cover column fixed at its width (never resized by the text beside it); info column grows; chapter list full width below.
 - **Lists** (chapters, history, settings, sources): full-width rows, 12–16px vertical padding, 1px seam between rows.
 - **Measure:** descriptions cap at 68ch.
-- **Breakpoints:** 640px (gutters grow, header meta and chapter dates appear), 1024px (widest gutters).
+- **Breakpoints:** by content width, not the window: see Sizes and breakpoints.
 
 ### Sizes and breakpoints
 The window is never narrower than 720×520 (tauri.conf), so viewport breakpoints (`sm:` = 640px) never change anything in the app. What varies is the **content width**: the window minus the sidebar (rail or expanded). Every `Screen` is a size container (`@container`), and components lay out by the width they get: `@lg` (32rem) cover beside the info, `@3xl` (48rem) full-size cover and title, screen-header meta, full-width search fields and toolbar labels, `@4xl` (56rem) one-line chapter rows. Use `@…:` variants, not `sm:`/`md:`, for anything inside a screen. Rows and setting rows wrap rather than squeeze; titles truncate before controls do.
@@ -293,9 +298,12 @@ One scrolling page on **one uniform ground** (the app ground, solid or glass; no
 - **Actions** (direction A "Icon options", see Design decisions), one row at most sizes: **Continue** (the one primary, soft accent, play icon: "Continue Ch. n" / "Start reading" / "Read on official site ↗"; Continue goes to the last chapter read if unfinished, this source's copy at the saved page, else the next one); the **shelf** as a compact outline menu button ("Reading ▾": Move to shelf…, then "Remove from library", destructive, last), or "+ Add to library" when not in the library; then **icon options**, ghost icon buttons named by tooltips: favourite (heart, `aria-pressed`, fills accent with a 300ms pop; only while Settings → Favourites tab is on), migrate (⇄), open on the source's site (↗). No "…" menu. Removing a local series asks first (its files are deleted). Read progress is the facts line's "n read", not a row of its own.
 - **Migrate** (`details/MigrateDialog.jsx`, `lib/migrate.js`, `hooks/useMigrate.js`): step 1 searches every other installed source for the title (editable; exact titles first, up to 4 per source; skeleton rows while searching). Step 2 compares the current source and the pick (chapter count, highest number; the target card has a shu border) and says how many read chapters exist there. "Migrate" moves the library entry in place (shelf, favourite, dates kept; last read matched by chapter number, from page 1), read marks and per-series reader choices, then opens the new page. "Just open it" opens without moving. Not offered for local series.
 
+- **Info page** (`screens/SeriesInfo.jsx`, route `/info`; direction C "Availability column" on full width, falling back to A "Where to read" when narrow: see Design decisions). Full content width, one CSS grid: from a 64rem content width the **Where to read** column (20rem, hairline on its left) sits on the right beside header, stats and chapters; below that it follows the header. Header = cover, title, authors, status · year, one primary, description, tag pills; **no database names here** (user: the databases only describe and track; the manga leads). Primary: in the library → Continue / Start reading (opens the series page); else a copy found → "+ Add from <source>"; while checking → disabled "Checking your sources…"; nothing → outline "Search another title". **Where to read** (`store/where.js`, checked on open, ahead of any queued checks, session cache): Your library (shelf · source), This computer (an imported folder with the title), a rule, then one row per installed source: ✓ accent + "Same title" or the source's title / — Not found / ⚠ Didn't answer / spinner Checking…; a found row shows its chapters below when clicked (current row = raised fill) and has a ghost "+ Add"; under the list "Search another title" (`browse/ReadWithDialog.jsx`) and "Check again". **Stats**: the database's figures as numbers over dim labels (Score /10, Rank, Readers, Favourites, Chapters, Volumes, In your sources), no boxes or bars; the databases follow as quiet dim "AniList ↗" text links. **Chapters**: the shown copy's full chapter list (`details/SourceChapters.jsx` → ChapterList: reads, last read, downloads, reader), else skeleton rows while checking, else "No chapters yet". Add = default shelf + remembered in explore.json `links` + Kitsu/MangaUpdates tracker links. Matching (`lib/titles.js`, `lib/otherSources.js`): each source tries every title (as written, then cleaned of punctuation, then cut at a subtitle) until one matches; a result matches when its title equals or contains (whole words, 4+ letters) any of the series' titles.
+
 ### Chapter list
+- **Downloads:** select → Download (pill), or right-click → Download / Cancel download / Remove download. A quiet mark sits left of the read tick: ↓ downloaded, "Queued", "12/40" while it runs, "Download failed" (reason in a tooltip). Nothing else announces downloads.
 - **Heading:** "Chapters" (20, bold) with a meta line under it: "n chapters · m read".
-- **Toolbar** (direction A "Quiet pills", see Design decisions): sticky at the top of the page, 56px, `.page-bar` (solid, or blur-only over glass: nothing changes colour while scrolling); a hairline fades in under it once it sticks (`hooks/useStuck.js`). Left: the search, a soft rounded field (34px, full radius, raised fill, no border, leading 16px dim icon, "Find a chapter"; up to 20rem; number, title or group); it never moves. Right: **Sort** then **Select** as quiet pills (the shelf-chip family: 32px, full radius, secondary text, raised fill on hover). Clicking one opens it: the pill turns soft accent and reads "Done", its choices slide in to its left (200ms, 12px) after a 20px rule; one tool open at a time; Done, Esc or a click outside the list closes it. No dropdowns and no filter. Labels hide below a 48rem content width (icons stay).
+- **Toolbar** (direction A "Quiet pills", see Design decisions): sticky at the top of the page, 56px, `.page-bar` (solid, or blur-only over glass: nothing changes colour while scrolling); a hairline fades in under it once it sticks (`base/StickyBar.jsx`, see Interaction → Scrolling). Left: the search, a soft rounded field (34px, full radius, raised fill, no border, leading 16px dim icon, "Find a chapter"; up to 20rem; number, title or group); it never moves. Right: **Sort** then **Select** as quiet pills (the shelf-chip family: 32px, full radius, secondary text, raised fill on hover). Clicking one opens it: the pill turns soft accent and reads "Done", its choices slide in to its left (200ms, 12px) after a 20px rule; one tool open at a time; Done, Esc or a click outside the list closes it. No dropdowns and no filter. Labels hide below a 48rem content width (icons stay).
 - **Sort choices:** pills Number · Date · Source (Number only when chapters have numbers; no Sort for local series), the chosen one soft accent (`aria-pressed`), then a round direction icon button ("Highest first" / "Lowest first", or "Newest first" / "Oldest first", in its tooltip; the icon flips).
 - **Select choices** (a contextual action bar, as in Google Photos, Gmail and Mihon): opened by Select, by clicking a row's checkbox (shown on hover or focus at the row's left edge), by ⌘/Ctrl-click or right-click → Select. "n selected" (bold) · All / All shown / Clear · Read (double check) · Unread (double check struck through), as pills with icons. While selecting every row shows its box (solid accent when checked) and the search still works: "All" adds the rows shown. Marking ends selecting. Click a row toggles it, Shift-click selects a range.
 - **Rows:** no rules. Below a 56rem content width two lines: "Chapter 12" (bold, tabular) + title (ash); group · date (meta, dim). From 56rem one line in fixed columns so the width is used and rows align: number (96px), title (fills), group + "n versions ▾" pill (240px), date (112px, right-aligned; brighter, and "No date" for missing ones, while sorting by release date), status (128px, right-aligned: "Last read" / "Page n" shu pill, "Official site ↗", a dim check when read). Read rows dim. Rows are 6px-radius blocks bleeding 12px past the column, raised fill on hover and focus. Selected rows take the raised fill and a run of adjacent selected rows joins into one block (only its ends are rounded). One row per chapter; versions share it and show the preferred group's. Volume labels (12px caps, dim) between rows when the volume changes (number or source order, no filter). `content-visibility: auto`, so long lists render in full without paging.
@@ -305,7 +313,7 @@ One scrolling page on **one uniform ground** (the app ground, solid or glass; no
 ### SettingRow and SettingsGroup (`settings/SettingRow.jsx`)
 - **SettingRow:** label (bold 14) + description (meta, ash, ≤ 68ch) left, control right, seam below, at least 64px tall. Selects share one width (`CONTROL`, 192px) so controls form one column; on narrow widths the control wraps under its label, right-aligned.
 - **SettingsGroup:** a Section-type title (+ optional one-line description, optional action on the right), then its rows. Rows have a seam below each one, never above the first (the tab strip or title already closes the space). 40px between groups, 12px from title to rows.
-- **Settings screen:** five sections in UnderlineTabs (General, Reader, Sources, Advanced, About), one 48rem column. General = Appearance, Library, Shelves (edited in place: drag handle, click the name to rename, add at the end; row actions show on hover and keyboard focus). Sources = two pages in a Segmented control, Installed and Available, each with its own search and language filter (Available adds Show 18+ and the refresh); sources whose site answers with an HTTP error are hidden behind "Show n whose site isn't responding". Advanced = Community sources (a switch; the repo list appears only when it's on) and Reader options that apply to every series (detect reading mode, page background, dim pages, click to turn, pages to load ahead, webtoon width, space between webtoon pages). About = mark + one line + version, then Help and feedback and Project link rows (outline buttons with an external-link icon).
+- **Settings screen:** eight sections; the tool row adapts to the page's width (Redo A "Tabs that adapt"): chosen by measuring the tab labels against the row, never a guessed breakpoint, so no tab is ever cut off or hidden: **wide** = tabs + an open 12rem search field fit; **tabs** = only tabs + a round search button fit; **menu** = the tabs don't fit: a "Reader ▾" menu (radio list of the sections) + the search button; the button swaps the row for a full-width field with Cancel (Esc too); the field stays while it holds text. One 56rem column for the row and the rows. Search (typing shows every tab's matching rows, live and usable, under the tab names; a matching tab or group name shows it whole; Esc clears; tabs show none selected while searching) (Appearance, Library, Shelves, Reader, Sources, Repos, Advanced, About; the strip scrolls sideways when narrow), one 48rem column; every tab is split into small titled groups named after what they change. Appearance = Colours (Mode, Theme), Window (Frosted glass, macOS), Covers (Cover size: Small / Medium / Large, Library and Browse grids). Library = Tabs (Continue, Favourites, Opens on while Continue is on), History (Clear reading history, asks first; read marks and library stay). Shelves = New series (Default shelf), Your shelves (the list: drag handle, click the name to rename, add at the end; row actions on hover and keyboard focus). Reader = New series start with (the rows the reader panel reuses), Controls (click to turn, hide controls after 1/2/4 s), Page (background, space around pages 0–48px in paged modes, dim), Webtoon (strip width, space between pages). Sources = Installed / Available in a Segmented control, each with search and language filter; sites with an HTTP error hidden behind "Show n whose site isn't responding"; then Content (Show 18+ sources). Repos = the community repos switch and, when on, the repo list: each row the repo's name (or its short address) + "Official", a facts line (n sources · n installed · n languages), the short address (github.com/owner/repo; full URL in the tooltip); a repo that fails shows a small red dot and plain words (Not found (404), Couldn't reach the server, not a source list…, `lib/repos.js`), never the raw error in red. Adding a repo loads it first ("Checking…") and only adds it if it works. Advanced = Reader (detect reading mode, pages to load ahead), Data (show the data folder; reset settings, asks first, keeps shelves, made themes, repos, per-series reader choices and the library). About = mark (48px), "Dokusho" (18 black) and one ash line "A manga reader for your desktop · Version n", then four quiet links (Report a problem, Request a feature, Source code, Open-source notices: 44px rows, label + dim ↗, hover fill, no descriptions, no buttons); no Japanese wordmark. A group may have a description without a title.
 ### Segmented (`base/Segmented.jsx`)
 Two or three pages of one place (Sources: Installed / Available). Raised track with a seam, 8px radius, 36px; the chosen segment is the soft accent, others ash with hover bone; counts in tabular 12px. Not for top-level sections: those use UnderlineTabs.
 
@@ -329,11 +337,22 @@ Motion conveys a change of place or state, nothing else. **One curve** everywher
 - **Reduced motion:** every duration collapses to ~0 (global rule in `global.css`); state still changes, nothing travels.
 - No load choreography, no staggered grids, no parallax.
 
+### Scrolling (every screen; user rule 2026-12-17)
+Every screen is in the **compact view from the start**; nothing about the header changes while scrolling (user: "make it same from start", after trying a title that faded into the strip on scroll and a view that held on tab switches).
+- **Title in the strip:** the screen's title (bold 13px) and its meta (ash: "42 series · 3 in progress", "from MangaDex", "n chapters read") sit in the top strip's slot from the start (`ScreenHeader`). No big page title. The series page shows ‹ Back and the series title there from the start; its own big title stays in the header as content.
+- **Tool row pinned:** the screen's tools form one row at the top of the page from the start (`base/StickyBar.jsx` via `ScreenHeader` children): tabs or chips first (flex-1), then search and buttons on the right, sitting above the tabs' line. Library: shelf chips · search · Import. Explore: lens tabs, then the query bar on its own line (full width). Settings: the eight tabs · search. History: Clear history (only with history). Full bleed, `.page-bar` (solid, or only a blur over glass); a hairline fades in under it once content passes under. The series page's chapter toolbar sticks the same way when it's reached.
+- No big titles, no fades on scroll, no keeping or restoring views on switch; a switch just shows the new content.
+- **Explore** (screen `screens/Browse.jsx`, route `/browse`; decision B + C's list, see Design decisions). Every view is a **lens**: a query. Built-in: For you (`sort:match -is:read -is:library`), Popular (`sort:popular`), Latest (`sort:latest`); saved lenses follow; `+` starts an empty one. Lens tabs = UnderlineTabs. **Query bar** (`browse/QueryBar.jsx`), **simple first** (user 2026-12-17: don't overwhelm; syntax behind an info button): soft raised field (min 44px, 12px radius), search icon, the lens's filters as chips **in plain words** ("Best match", "Not read", "After 2019"; `lib/query.js` `describe`; the exact filter in a mono tooltip; 28px pills, soft accent, a `-` filter muted on the ground), then "Search titles". No syntax is shown unasked: the **ⓘ button** ("Filters you can type") opens a menu of filters in plain words with a dim mono example each; picking one types its key into the field; a footer says Space/Enter makes a chip, click removes. A typed filter becomes a chip on space/Enter; Backspace in an empty field takes the last chip back. While the query differs from its lens: Reset (ghost) + Save as lens (soft accent; dialog shows the query in plain words); a saved, unedited lens shows Delete lens; a 20px rule, then ⓘ and Taste (sliders icon; label hides below 48rem). Actions stay at the right end when chips wrap; chips and actions enter with tool-in (200ms). Focus = shu border + 3px soft ring on the whole bar; ⌘K focuses it (hint while empty); Esc clears the typed text. Skeletons carry a reason line when the lens scores; empty and failed states use the screen's title + muted line + outline button pattern, and name the sources that didn't answer. Grid = the shared cover grid; with `sort:match` and a taste, each poster shows its match % (pill top right, dark glass) and one muted reason line under the cover ("Because you read X", "Same author as X", "Romance · Drama"). **Explore reads open manga databases, not installed sources** (AniList, MangaUpdates, Kitsu, MyAnimeList via Jikan; `lib/opendata/`): which ones is a setting (Settings → Sources → Content → "Explore lists series from", explore.json `database`), not a control on the screen; `in:anilist` etc. still narrows a query. All = one merged grid (`lib/opendata/merge.js`: same title or alt title, year ± 1; tags unite); **database names never show on cards or in the meta line** (user 2026-12-18). Beside the lens tabs a three-icon toggle (muted track, soft-accent current, tooltips): **Everything** · **In your sources** (cards your library or a source carries; the cards on screen are checked two at a time and appear as they're found; the meta line counts what's still checking; the next page waits for the checks) · **On this computer** (imported folders and series with downloads). A database card opens the series picked for it with Read with…, else its **info page**. Right-click a card → Not interested (hidden; the sheet can show them again). **Taste sheet** (`browse/TasteSheet.jsx`, right sheet): "Boost a tag…" field (leading +), then Learned (tags by weight: 0–100, dim, right-aligned, no bars) and Muted sections, 40px rows with a hover fill, Boost / Mute icon toggles (soft accent when on), hidden series count + Show again. New users: a one-line hint above the grid links to the sheet.
+- **Search** (`base/SearchField.jsx`; Library, Browse, Settings): always open, the soft field (36px, full radius, raised fill, no border, leading icon, native search styling off); ⌘K hint in Library. No hover-expanding (user found it janky and it covered the tabs).
+- **Tab underline** (`UnderlineTabs`): one shu bar glides to the chosen tab (transform only, 300ms), fades when none is chosen; no jump.
+- **Scroll bars** stay hidden until you scroll: thin, token colour (`--input`) while an element scrolls and 900ms after (`lib/scrollbars.js` marks it `data-scrolling`; `global.css`). A screen's scroll bar starts below its pinned tool row (`--bar-h`, set by `StickyBar pinned`).
+- **Mini interactions** animate only transform, opacity or clip-path (never width or layout), on the house curve.
+
 ### Navigation
-- Sidebar = the top-level places (Library, Browse, History, Settings). Favourites is a Library tab. Details and Reader are pushed on top; Back (button, ⌘[, mouse back) returns.
+- Sidebar = the top-level places (Library, Explore, History, Settings). Favourites is a Library tab. Details and Reader are pushed on top; Back (button, ⌘[, mouse back) returns.
 - Going back to Library or Browse restores its scroll position, shelf/tab and query.
 - Continue always means "the saved chapter at the saved page".
-- Sources are chosen inside Browse, not in the sidebar.
+- Sources are chosen inside Explore with `in:`, not in the sidebar or a dropdown.
 
 ### States
 - **Loading:** skeletons in the shape of the content (cover blocks, row bars) in hover lacquer with a pulse; never a centered spinner over content. Buttons show a progress verb.
@@ -342,14 +361,14 @@ Motion conveys a change of place or state, nothing else. **One curve** everywher
 - **Unavailable:** say why in words (e.g. "Chapters for this series are only on the official site") with a link out, instead of an empty list.
 
 ### Keyboard
-- Global: ⌘B sidebar, ⌘K focus search (Library, Browse), Esc closes the top overlay, Tab order follows reading order, every control shows the shu focus ring.
+- Global: ⌘B sidebar, ⌘K focus search (Library, Explore), Esc closes the top overlay, Tab order follows reading order, every control shows the shu focus ring.
 - Reader: → / ← next / previous page (swapped in right-to-left), Space next page (Shift+Space back), ↑ / ↓ scroll in vertical mode, + / − / 0 zoom in / out / reset, F fit width / height, D one / two pages, S settings panel, ? shortcuts, Esc leaves the reader.
 
 ## Do's and Don'ts
 
 ### Do:
 - **Do** use the shadcn token names (`bg-background`, `text-muted-foreground`, `text-dim`, `border-border`, `text-shu`, `border-shu`); both themes come free.
-- **Do** open every top-level screen with `Screen` + `ScreenHeader`, and use `UnderlineTabs`, `gridClass`, `SettingRow` instead of new variants.
+- **Do** open every top-level screen with `Screen` + `ScreenHeader`, and use `UnderlineTabs`, `ShelfChips`, `useGridClass()`, `SettingRow` instead of new variants.
 - **Do** keep empty states as a section title + one sentence that teaches + at most two actions.
 - **Do** check new text colours against the ground: ≥ 4.5:1 (dim is the floor).
 - **Do** make every new screen work at 720px wide with the icon rail.
@@ -370,6 +389,7 @@ How design choices are made (user, 2026-12-17): options are drawn as a design ca
 
 | Date | What | Canvas | Options | Chosen | Notes |
 |---|---|---|---|---|---|
+| 2026-12-18 | Explore series page: find and add | [Explore series page: find and add](https://claude.ai/artifact/Tg3tyc1ES3pR1TP8oR364N) | A Where to read · B One button · C Availability column | **C**, full width, A's layout when narrow | User added: stats and the chapter list below, no database names, database choice moved to Settings, a 3-icon local/remote toggle in Explore. |
 | 2026-12-17 | Library shelf chips | [Dokusho shelf chips](https://claude.ai/artifact/MVGiNS9W1zLm7uybXicWnC) | A Quiet · B Negative · C Outline · D Track | **A Quiet** | Counts as plain numbers (the circle badge read oddly); low contrast so covers stay the hero. Before the canvas: underline tabs → negative pills with circle badges, rejected after review in the app. |
 | 2026-12-17 | Chapter toolbar tools | (chat brainstorm, before the canvas rule) | A all tools inline · B chip row · C fewer tools | **A**, Filter removed | Sort and Select open inline in a fixed order. |
 | 2026-12-17 | Series page layout | (chat, before the canvas rule) | two panes · one scrolling page | **One scrolling page** | Later: centred 72rem column, no facts table; cover-tinted band removed (user: uniform colour, no shadowed card). |
@@ -381,4 +401,10 @@ How design choices are made (user, 2026-12-17): options are drawn as a design ca
 | 2026-12-17 | Series header actions | same canvas, board "Series header" | A icon options · B links on the source line · C option group | **A Icon options** | Continue the one primary; shelf compact; favourite/migrate/site as icon buttons; progress into the facts line; heart only with the Favourites tab on. |
 | 2026-12-17 | Sidebar toggle | [Dokusho window chrome](https://claude.ai/artifact/52z1rhJZRs3uh1Wa4wvnBU), board "Sidebar toggle" | A in the title bar · B edge handle · C quiet chevron | **A In the title bar** | Replaces the "Collapse sidebar ⌘B" row. Top-bar board (A fade · B glass bar · C hide on scroll) still undecided. |
 | 2026-12-17 | Window chrome rule | [Dokusho window chrome](https://claude.ai/artifact/52z1rhJZRs3uh1Wa4wvnBU), board "Window chrome prototype" | (user decision) | **Sidebar and top bar: same style and colour (one frame material); content: the solid page.** Sticky chapter tools stay. | User: bars out of sync with the window, collapsed/expanded and the collapse animation look bad, scroll not smooth. Prototype being tried before any app change. |
+| 2026-12-17 | Settings responsive redo + search | [Dokusho settings](https://claude.ai/artifact/HxMp2DPZ6LxVRGMMwpobAT), boards Redo A/B/C | A tabs that adapt · B side list when wide · C search first, chips | **A Tabs that adapt** (I recommended C) | User: settings has no breakpoints, search looks bad. Each board shows wide / medium / narrow. |
+| 2026-12-17 | Compact from the start | (chat) | fade title on scroll · keep view on switch · compact from the start | **Compact from the start, every screen** (user) | Replaces the two rows above it in practice. |
+| 2026-12-17 | Switching while scrolled | (chat, user's two ideas) | keep the compact view until scrolled up · compact from the start | **Keep the compact view** (my pick from the user's ideas: compact from the start would drop every big title) | `StickyBar keep` |
+| 2026-12-17 | Settings categories and layout | [Dokusho settings](https://claude.ai/artifact/HxMp2DPZ6LxVRGMMwpobAT) | Categories: Appearance · Library · Reader · Sources · About (Advanced removed: reader options join Reader, repos join Sources). Layout: A side list · B top tabs regrouped · C one page with an index | **B top tabs**, with the user's own tab list: Appearance, Library, Shelves, Reader, Sources, Repos, Advanced, About | Advanced kept (user). Then (user: "population is not good") contents regrouped per tab, board "What each tab holds (v2)": nothing dropped, cover size + space around pages restored, hide-controls delay, clear history, data folder + reset added (user picked all four). |
 
+| 2026-12-17 | Explore (Browse redesign): recommendations + query language | [Dokusho explore](https://claude.ai/artifact/WudfyTYsqSqaH36J44Lz7R) | A rows that explain themselves · B the query is the algorithm (lenses + chip query bar) · C taste panel beside results | **B + C's tag list as a sheet** (my recommendation; user picked it). Built 2026-12-17. | User: source dropdown looks bad; wants recommendations from history, full control, a filter language in the bar, data in a local DB. |
+| 2026-12-17 | Info page, downloads marks, Settings → Tracking | (none: Claude on autopilot, user's request) | n/a | **Reuse the series page's parts; quiet text marks; tracking as plain rows** | No canvas was drawn; ask for options if any of these should look different. |

@@ -1,8 +1,9 @@
 import {useEffect, useState} from 'react';
 import {readDir} from "@tauri-apps/plugin-fs";
 import {callSource, imageUrl} from '@/lib/sources';
+import {downloadedPages} from '@/store/downloads.js';
 
-const IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp'];
+const IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.gif']; // the same list as the importer (library/service.rs)
 
 async function localPages(path) {
   const entries = await readDir(path);
@@ -27,7 +28,10 @@ const useFetchMangaPages = (manga, chapter) => {
     setError(null);
     const request = manga.source_id === 'local'
       ? localPages(manga.path)
-      : callSource(manga.source_id, 'getPages', chapter.id, manga.id).then(urls => urls.map(u => imageUrl(manga.source_id, u)));
+      // A downloaded chapter reads from disk, with no network at all.
+      : downloadedPages(manga, chapter).catch(() => null).then(files => files
+        ? files.map(f => imageUrl('local', f))
+        : callSource(manga.source_id, 'getPages', chapter.id, manga.id).then(urls => urls.map(u => imageUrl(manga.source_id, u))));
     request
       .then(urls => !cancelled && setPages({pages: urls}))
       .catch(err => !cancelled && setError(String(err)))

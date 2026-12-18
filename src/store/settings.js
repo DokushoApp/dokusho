@@ -14,7 +14,7 @@ export const defaultSettings = {
   frosted_glass: true, // macOS: the desktop shows through the window, blurred (tauri.conf windowEffects)
   default_category: "HjFCo9Zlih",
   selected_category_tab: "reading",
-  manga_card_size: "default",
+  manga_card_size: "default", // "small" | "default" | "large" (older versions saved "medium")
   library_landing: "shelf", // "shelf" | "continue"
   show_continue: true, // Library's Continue tab
   show_favourites: true, // Library's Favourites tab
@@ -34,14 +34,16 @@ export const defaultSettings = {
   series_reader: {},
   extension_repos: [DEFAULT_REPO],
   show_nsfw: false,
-  // Repos other than the official one are used only while this is on (Settings → Advanced).
+  // Repos other than the official one are used only while this is on (Settings → Repos).
   community_sources: false,
-  // Advanced reader options (Settings → Advanced), the same for every series.
+  // Reader options (Settings → Reader and Advanced), the same for every series.
   reader_auto_detect: true,
   reader_background: "theme", // "theme" | "black" | "white"
   reader_dim: 0, // 0–0.6, how much darker pages are drawn
   reader_click_turn: true, // false: clicks only show or hide the controls
   reader_preload: 2, // pages loaded ahead in paged modes
+  reader_padding: 0, // px of space around pages in paged modes (key from older versions)
+  reader_chrome_delay: 2000, // ms the reader's bars stay after the pointer stops
   webtoon_width: "720", // "600" | "720" | "960" | "full"
   webtoon_gap: false,
 };

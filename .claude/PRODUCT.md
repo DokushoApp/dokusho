@@ -28,6 +28,9 @@ A native, lightweight desktop reader with Tachiyomi-style installable sources: a
 - Sources run sandboxed in Rust (QuickJS for JS plugins, wasmer for WASM sources); remote images load via `dokusho-img://` proxy. Strict CSP: no remote fonts, scripts or images outside the proxy — fonts must be bundled locally.
 - Screens: Library, Browse, History (stub), Manga details, Reader, Settings (General, Library, Reader, Extension, About).
 - Themes: light and dark, equal citizens, following the OS by default.
+- Explore is discovery from open data: AniList, MangaUpdates, Kitsu and MyAnimeList (Jikan). These four APIs are Explore's only network traffic; sources are only used once the reader picks "Read with…".
+- Tracking syncs reading progress to Kitsu and MangaUpdates accounts (tokens in the system keychain). AniList and MyAnimeList stay read-only until Dokusho registers apps with them.
+- Performance first: images are cached on disk (512 MB, least recently used out), database answers for 10 minutes, and downloads run one chapter at a time with two pages in flight so reading never slows down.
 
 ## Brand Commitments
 - Name: Dokusho. Wordmark may use 読書 as an accent.

@@ -13,7 +13,6 @@ import {cn} from "@/lib/utils";
 /**
  * The series header beside the cover (DESIGN.md → Manga details): where it comes from (source · language, one
  * label), title, authors, one line of facts (with "n read"), actions, description, tags. No tables: every fact is text.
- * The ref goes on the title, so the top bar knows when it scrolled away.
  */
 /** A secondary option as an icon button; the tooltip (and aria-label) names it. */
 const IconOption = ({label, children, ...props}) => (

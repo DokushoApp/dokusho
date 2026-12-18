@@ -50,3 +50,4 @@ export function TopBar({children}) {
   useEffect(() => setReady(true), []);
   return ready && slot ? createPortal(children, slot) : null;
 }
+

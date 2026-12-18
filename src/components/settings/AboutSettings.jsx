@@ -1,10 +1,9 @@
-import React, {useEffect, useState} from "react";
+import React, {useContext, useEffect, useState} from "react";
 import {getVersion} from "@tauri-apps/api/app";
 import {openUrl} from "@tauri-apps/plugin-opener";
-import {ExternalLink} from "lucide-react";
+import {ArrowUpRight} from "lucide-react";
 import {Mark} from "@/components/base/AppSidebar.jsx";
-import {Button} from "@/components/ui/button";
-import SettingRow, {SettingsGroup, SettingsSection} from "@/components/settings/SettingRow.jsx";
+import {SettingsQuery, SettingsSection, useSettingMatch} from "@/components/settings/SettingRow.jsx";
 
 const REPO = "https://github.com/DokushoApp/dokusho";
 
@@ -16,39 +15,45 @@ const issueUrl = (kind, version) => {
   return `${REPO}/issues/new?${params}`;
 };
 
-const LinkRow = ({label, description, action, url}) => (
-  <SettingRow label={label} description={description}>
-    <Button size="sm" variant="outline" onClick={() => openUrl(url)}>{action}<ExternalLink/></Button>
-  </SettingRow>
-);
+/** A quiet link: label, an arrow that it opens in the browser; hover fills the row. */
+const Link = ({label, keywords = "", url}) => {
+  if (!useSettingMatch(label, keywords, "about help github")) return null;
+  return (
+    <li data-setting>
+      <button type="button" onClick={() => openUrl(url)}
+              className="-mx-3 flex h-11 w-[calc(100%+1.5rem)] items-center justify-between rounded-md px-3 text-sm font-medium transition-colors hover:bg-accent focus-visible:bg-accent">
+        {label}
+        <ArrowUpRight aria-hidden className="size-4 text-dim"/>
+      </button>
+    </li>
+  );
+};
 
+/** Mark, name and version, one line about it, then four links. Nothing else. */
 const AboutSettings = () => {
   const [version, setVersion] = useState("");
+  const searching = Boolean(useContext(SettingsQuery));
   useEffect(() => { getVersion().then(setVersion).catch(() => {}); }, []);
 
   return (
     <SettingsSection>
-      <div className="flex items-start gap-4 pb-10">
-        <Mark className="size-11 shrink-0"/>
-        <div className="min-w-0">
-          <p className="text-xl font-black tracking-tight">Dokusho <span className="font-medium text-dim">読書</span></p>
-          <p className="mt-1 max-w-[52ch] text-sm text-muted-foreground">
-            A manga reader for your desktop: local files and online sources in one library, and a reader that stays out of the way.
-          </p>
-          {version && <p className="mt-2 text-meta tabular-nums text-dim">Version {version}</p>}
+      {!searching && (
+        <div className="flex items-center gap-4 pt-4 pb-10">
+          <Mark className="size-12 shrink-0"/>
+          <div className="min-w-0">
+            <p className="text-lg font-black tracking-tight">Dokusho</p>
+            <p className="text-meta text-muted-foreground">
+              A manga reader for your desktop{version && <span className="tabular-nums text-dim"> · Version {version}</span>}
+            </p>
+          </div>
         </div>
-      </div>
-
-      <SettingsGroup title="Help and feedback" description="Dokusho is open source. Reports and ideas go to its GitHub page.">
-        <LinkRow label="Report a problem" description="Say what went wrong and how to make it happen again." action="Report" url={issueUrl("bug", version)}/>
-        <LinkRow label="Request a feature" description="Something that would make reading better." action="Request" url={issueUrl("feature", version)}/>
-        <LinkRow label="Issue tracker" description="See what's already reported and planned." action="Open" url={`${REPO}/issues`}/>
-      </SettingsGroup>
-
-      <SettingsGroup title="Project">
-        <LinkRow label="Source code" description="Read the code, or build Dokusho yourself." action="View" url={REPO}/>
-        <LinkRow label="Open-source notices" description="Licences of the code Dokusho includes." action="View" url={`${REPO}/blob/main/THIRD_PARTY_NOTICES.md`}/>
-      </SettingsGroup>
+      )}
+      <ul aria-label="Links" className="max-w-sm">
+        <Link label="Report a problem" keywords="bug issue feedback" url={issueUrl("bug", version)}/>
+        <Link label="Request a feature" keywords="idea feedback" url={issueUrl("feature", version)}/>
+        <Link label="Source code" keywords="open source code" url={REPO}/>
+        <Link label="Open-source notices" keywords="licences licenses" url={`${REPO}/blob/main/THIRD_PARTY_NOTICES.md`}/>
+      </ul>
     </SettingsSection>
   );
 };
