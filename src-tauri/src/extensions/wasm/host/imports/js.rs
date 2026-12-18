@@ -32,7 +32,10 @@ impl From<Result> for i32 {
 }
 
 pub fn context_create(mut env: FunctionEnvMut<WasmEnv>) -> Rid {
-    let context = boa_engine::Context::default();
+    let mut context = boa_engine::Context::default();
+    // Scripts come from sites, and the wasm work budget doesn't count host calls: stop runaway loops here.
+    context.runtime_limits_mut().set_loop_iteration_limit(100_000_000);
+    context.runtime_limits_mut().set_recursion_limit(10_000);
     env.data_mut()
         .store
         .store(StoreItem::JsContext(Box::new(context)))

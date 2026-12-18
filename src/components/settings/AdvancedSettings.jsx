@@ -1,113 +1,65 @@
-import React, {useState} from "react";
-import {useAtom} from "jotai";
+import React, {useEffect, useState} from "react";
+import {invoke} from "@tauri-apps/api/core";
+import {useAtom, useSetAtom} from "jotai";
 import {focusAtom} from "jotai-optics";
-import {Plus, RefreshCw, Trash2} from "lucide-react";
+import {appDataDir, join} from "@tauri-apps/api/path";
+import {revealItemInDir} from "@tauri-apps/plugin-opener";
+import {FolderOpen} from "lucide-react";
 
 import {Button} from "@/components/ui/button";
-import {Input} from "@/components/ui/input";
 import {Switch} from "@/components/ui/switch";
+import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/ui/dialog";
 import {Slider} from "@/components/ui/slider";
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import SettingRow, {CONTROL, SettingsGroup, SettingsSection} from "@/components/settings/SettingRow.jsx";
-import {communitySourcesAtom, extensionReposAtom, saveSettingsAtom, settingsAtom} from "@/store/settings";
-import {DEFAULT_REPO} from "@/lib/sources";
-import useRepoSources from "@/hooks/useRepoSources.js";
+import {defaultSettings, saveSettingsAtom, settingsAtom} from "@/store/settings";
+import {IS_MAC} from "@/lib/utils";
 
 const field = (name) => focusAtom(settingsAtom, optic => optic.prop(name));
 const ATOMS = Object.fromEntries(
-  ["reader_auto_detect", "reader_background", "reader_dim", "reader_click_turn", "reader_preload", "webtoon_width", "webtoon_gap"].map(n => [n, field(n)])
+  ["reader_auto_detect", "reader_background", "reader_dim", "reader_click_turn", "reader_preload", "reader_padding", "reader_chrome_delay", "webtoon_width", "webtoon_gap"].map(n => [n, field(n)])
 );
 
-/** The user's own repos: name and size, or why one didn't load; add and remove. */
-const RepoList = () => {
-  const [repos, setRepos] = useAtom(extensionReposAtom);
+/** Reader options that apply to every series (not per-series prefs): read, save, and a select for one of them. */
+const useReaderOptions = () => {
   const [, saveSettings] = useAtom(saveSettingsAtom);
-  const {results, loading, refresh} = useRepoSources(repos);
-  const [newRepo, setNewRepo] = useState("");
-  const [invalid, setInvalid] = useState(null);
-
-  const save = (next) => { setRepos(next); setTimeout(() => saveSettings(), 0); };
-  const add = () => {
-    const url = newRepo.trim().replace(/[.,;]+$/, ""); // a URL pasted from a sentence often keeps its period
-    if (!/^https?:\/\/.+/.test(url)) return setInvalid("Enter the full address, starting with https://");
-    if (repos.includes(url)) return setInvalid("That repo is already added.");
-    save([...repos, url]);
-    setNewRepo("");
-    setInvalid(null);
-  };
-
-  return (
-    <>
-      <ul aria-label="Repos">
-        {repos.map(url => {
-          const r = results.find(x => x.url === url);
-          return (
-            <li key={url} className="flex min-h-16 items-center gap-3 border-b py-2.5">
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold">
-                  {r?.name ?? (r?.error ? "Didn't load" : "Loading…")}
-                  {url === DEFAULT_REPO && <span className="ml-2 text-meta font-medium text-muted-foreground">Official</span>}
-                </p>
-                <p className="truncate text-meta text-muted-foreground" title={url}>{url}</p>
-                {r?.error
-                  ? <p className="text-meta break-words text-destructive">Check the address, then load it again. ({r.error})</p>
-                  : r && <p className="text-meta tabular-nums text-dim">{r.sources.length} {r.sources.length === 1 ? "source" : "sources"}</p>}
-              </div>
-              <Button size="icon" variant="ghost" className="hover:text-destructive" onClick={() => save(repos.filter(x => x !== url))} aria-label={`Remove repo ${url}`}>
-                <Trash2/>
-              </Button>
-            </li>
-          );
-        })}
-      </ul>
-      <form className="border-b py-3" onSubmit={e => { e.preventDefault(); add(); }}>
-        <div className="flex gap-2">
-          <Input placeholder="https://…/index.json" value={newRepo} aria-label="Repo address" aria-invalid={!!invalid}
-                 onChange={e => { setNewRepo(e.target.value); setInvalid(null); }}/>
-          <Button type="submit" variant="outline" disabled={!newRepo.trim()}><Plus/>Add repo</Button>
-          {repos.length > 0 && (
-            <Button type="button" size="icon" variant="ghost" onClick={() => refresh()} disabled={loading} aria-label="Load repos again">
-              <RefreshCw className={loading ? "animate-spin" : ""}/>
-            </Button>
-          )}
-        </div>
-        {invalid && <p role="alert" className="mt-2 text-meta text-destructive">{invalid}</p>}
-      </form>
-    </>
-  );
-};
-
-const AdvancedSettings = () => {
-  const [, saveSettings] = useAtom(saveSettingsAtom);
-  const [community, setCommunity] = useAtom(communitySourcesAtom);
   const values = Object.fromEntries(Object.entries(ATOMS).map(([k, a]) => [k, useAtom(a)])); // fixed list: hook order is stable
   const get = (k) => values[k][0];
-  const set = (k) => (v) => { values[k][1](v); setTimeout(() => saveSettings(), 0); };
-
+  const set = (k) => (v) => { values[k][1](v); saveSettings(); };
   const choice = (id, k, options, parse = (v) => v) => (
     <Select value={String(get(k))} onValueChange={v => set(k)(parse(v))}>
       <SelectTrigger id={id} className={CONTROL}><SelectValue/></SelectTrigger>
       <SelectContent>{options.map(([v, label]) => <SelectItem key={v} value={v}>{label}</SelectItem>)}</SelectContent>
     </Select>
   );
+  return {get, set, choice};
+};
 
+/** The Reader tab's groups after its defaults. */
+export const ReaderOptions = () => {
+  const {get, set, choice} = useReaderOptions();
   return (
-    <SettingsSection>
-      <SettingsGroup title="Community sources">
-        <SettingRow label="Use community repos" htmlFor="community"
-                    description="Add source lists made by others, such as the .aix community repos. Their sources run inside Dokusho, so only add repos you trust.">
-          <Switch id="community" checked={community} onCheckedChange={v => { setCommunity(v); setTimeout(() => saveSettings(), 0); }}/>
+    <>
+      <SettingsGroup title="Controls">
+        <SettingRow label="Click to turn pages" htmlFor="clickTurn"
+                    description="Click the left or right third of a page to turn it. Off: clicks only show or hide the controls.">
+          <Switch id="clickTurn" checked={get("reader_click_turn")} onCheckedChange={set("reader_click_turn")}/>
         </SettingRow>
-        {community && <RepoList/>}
+        <SettingRow label="Hide controls after" description="How long the reader's bars stay once the pointer stops moving." htmlFor="chromeDelay">
+          {choice("chromeDelay", "reader_chrome_delay", [["1000", "1 second"], ["2000", "2 seconds"], ["4000", "4 seconds"]], Number)}
+        </SettingRow>
       </SettingsGroup>
 
-      <SettingsGroup title="Reader" description="These apply to every series.">
-        <SettingRow label="Detect reading mode" htmlFor="autoDetect"
-                    description="Open webtoons in vertical scrolling and manga right to left by themselves, until you pick a mode for a series.">
-          <Switch id="autoDetect" checked={get("reader_auto_detect")} onCheckedChange={set("reader_auto_detect")}/>
-        </SettingRow>
+      <SettingsGroup title="Page">
         <SettingRow label="Page background" description="Around the pages, when they don't fill the window." htmlFor="background">
           {choice("background", "reader_background", [["theme", "Match theme"], ["black", "Black"], ["white", "White"]])}
+        </SettingRow>
+        <SettingRow label="Space around pages" description="A margin between the pages and the window's edges. Not used in webtoon.">
+          <div className={`flex ${CONTROL} items-center gap-3`}>
+            <Slider min={0} max={48} step={8} value={[get("reader_padding")]}
+                    onValueChange={([v]) => set("reader_padding")(v)} aria-label="Space around pages"/>
+            <span className="w-11 text-right text-meta tabular-nums text-muted-foreground">{get("reader_padding")} px</span>
+          </div>
         </SettingRow>
         <SettingRow label="Dim pages" description="Draws pages darker, for reading at night.">
           <div className={`flex ${CONTROL} items-center gap-3`}>
@@ -116,19 +68,97 @@ const AdvancedSettings = () => {
             <span className="w-11 text-right text-meta tabular-nums text-muted-foreground">{Math.round(get("reader_dim") * 100)}%</span>
           </div>
         </SettingRow>
-        <SettingRow label="Click to turn pages" htmlFor="clickTurn"
-                    description="Click the left or right third of a page to turn it. Off: clicks only show or hide the controls.">
-          <Switch id="clickTurn" checked={get("reader_click_turn")} onCheckedChange={set("reader_click_turn")}/>
+      </SettingsGroup>
+
+      <SettingsGroup title="Webtoon">
+        <SettingRow label="Strip width" description="How wide a vertical strip is drawn, before zoom." htmlFor="webtoonWidth">
+          {choice("webtoonWidth", "webtoon_width", [["600", "Narrow"], ["720", "Medium"], ["960", "Wide"], ["full", "Full window"]])}
+        </SettingRow>
+        <SettingRow label="Space between pages" htmlFor="webtoonGap" description="A small gap where one image ends and the next begins.">
+          <Switch id="webtoonGap" checked={get("webtoon_gap")} onCheckedChange={set("webtoon_gap")}/>
+        </SettingRow>
+      </SettingsGroup>
+    </>
+  );
+};
+
+// What a reset keeps: things the user made or typed, not preferences.
+const KEEP = ["categories", "default_category", "library_tab_order", "custom_themes", "extension_repos", "community_sources", "series_reader"];
+
+export const megabytes = (n) => `${Math.round(n / 1048576)} MB`;
+
+/** Covers and pages kept on disk (src-tauri/src/image_cache.rs): its size, and a way to empty it. */
+const ImageCacheRow = () => {
+  const [size, setSize] = useState(null);
+  useEffect(() => { invoke("image_cache_size").then(setSize).catch(() => {}); }, []);
+  return (
+    <SettingRow label="Image cache" keywords="storage disk space covers pages clear"
+                description={`Covers and pages you've seen, kept so they open at once. Up to 512 MB; the oldest go first.${size != null ? ` Now ${megabytes(size)}.` : ""}`}>
+      <Button size="sm" variant="outline" disabled={!size} onClick={() => invoke("image_cache_clear").then(() => setSize(0))}>Clear</Button>
+    </SettingRow>
+  );
+};
+
+/** Data: open the folder with dokusho.db (library, settings, history); put preferences back to their defaults. */
+const DataRows = () => {
+  const setSettings = useSetAtom(settingsAtom);
+  const [, saveSettings] = useAtom(saveSettingsAtom);
+  const [asking, setAsking] = useState(false);
+  const [error, setError] = useState(null);
+
+  const openFolder = async () => {
+    setError(null);
+    try { await revealItemInDir(await join(await appDataDir(), "dokusho.db")); }
+    catch (err) { setError(`Couldn't open the folder. (${err})`); }
+  };
+  const reset = () => {
+    setSettings(s => ({...defaultSettings, ...Object.fromEntries(KEEP.filter(k => k in s).map(k => [k, s[k]]))}));
+    saveSettings();
+    setAsking(false);
+  };
+
+  return (
+    <>
+      <SettingRow label="Data folder" description="Where your library, settings and history are saved. Copy it to back them up.">
+        <Button size="sm" variant="outline" onClick={openFolder}><FolderOpen/>{IS_MAC ? "Show in Finder" : "Show folder"}</Button>
+      </SettingRow>
+      {error && <p role="alert" className="pt-2 text-meta text-destructive">{error}</p>}
+      <ImageCacheRow/>
+      <SettingRow label="Reset settings" description="Puts every preference back to how it started. Your library, shelves, themes you made, repos and per-series reader choices stay.">
+        <Button size="sm" variant="outline" className="hover:text-destructive" onClick={() => setAsking(true)}>Reset…</Button>
+      </SettingRow>
+      <Dialog open={asking} onOpenChange={setAsking}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Reset settings?</DialogTitle>
+            <DialogDescription>Appearance, Library tabs, reader defaults and the other preferences go back to how they started. Your library, shelves, themes you made, repos and per-series reader choices stay.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAsking(false)}>Cancel</Button>
+            <Button variant="destructive" onClick={reset}>Reset settings</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+};
+
+const AdvancedSettings = () => {
+  const {get, set, choice} = useReaderOptions();
+  return (
+    <SettingsSection>
+      <SettingsGroup title="Reader">
+        <SettingRow label="Detect reading mode" htmlFor="autoDetect"
+                    description="Open webtoons in vertical scrolling and manga right to left by themselves, until you pick a mode for a series.">
+          <Switch id="autoDetect" checked={get("reader_auto_detect")} onCheckedChange={set("reader_auto_detect")}/>
         </SettingRow>
         <SettingRow label="Pages to load ahead" description="More makes turning faster on slow sources, and uses more data." htmlFor="preload">
           {choice("preload", "reader_preload", [["2", "2 pages"], ["4", "4 pages"], ["8", "8 pages"]], Number)}
         </SettingRow>
-        <SettingRow label="Webtoon width" description="How wide a vertical strip is drawn, before zoom." htmlFor="webtoonWidth">
-          {choice("webtoonWidth", "webtoon_width", [["600", "Narrow"], ["720", "Medium"], ["960", "Wide"], ["full", "Full window"]])}
-        </SettingRow>
-        <SettingRow label="Space between webtoon pages" htmlFor="webtoonGap" description="A small gap where one image ends and the next begins.">
-          <Switch id="webtoonGap" checked={get("webtoon_gap")} onCheckedChange={set("webtoon_gap")}/>
-        </SettingRow>
+      </SettingsGroup>
+
+      <SettingsGroup title="Data">
+        <DataRows/>
       </SettingsGroup>
     </SettingsSection>
   );

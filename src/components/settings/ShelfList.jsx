@@ -9,6 +9,7 @@ import {categoriesAtom, saveSettingsAtom, settingsAtom} from "@/store/settings";
 import {libraryShelfAtom, mangaListAtom, saveLibraryAtom} from "@/store/library";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
+import {useSettingMatch} from "@/components/settings/SettingRow.jsx";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/ui/dialog";
 
 const ROW = "group flex min-h-12 items-center gap-2 border-b py-1.5";
@@ -68,9 +69,10 @@ const ShelfList = () => {
   const [pending, setPending] = useState(null); // shelf awaiting delete confirmation
   const sensors = useSensors(useSensor(PointerSensor), useSensor(KeyboardSensor, {coordinateGetter: sortableKeyboardCoordinates}));
 
+  const shown = useSettingMatch("Shelves reorder rename add delete shelf", ...shelves.map(s => s.name));
   const countOf = (id) => mangaList.filter(m => m.category === id).length;
   const defaultName = shelves.find(s => s.id === defaultId)?.name ?? "the default shelf";
-  const commit = (next) => { setShelves(next); setTimeout(() => saveSettings(), 0); };
+  const commit = (next) => { setShelves(next); saveSettings(); };
 
   const onDragEnd = ({active, over}) => {
     if (!over || active.id === over.id) return;
@@ -97,8 +99,9 @@ const ShelfList = () => {
     commit(shelves.filter(s => s.id !== shelf.id));
   };
 
+  if (!shown) return null;
   return (
-    <>
+    <div data-setting>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd} modifiers={[restrictToVerticalAxis]}>
         <SortableContext items={shelves.map(s => s.id)} strategy={verticalListSortingStrategy}>
           <ul aria-label="Shelves">
@@ -130,7 +133,7 @@ const ShelfList = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   );
 };
 

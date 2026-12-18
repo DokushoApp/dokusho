@@ -9,6 +9,7 @@ use tauri::{AppHandle, Manager, Runtime};
 use reqwest::Url;
 
 use crate::extensions::models::{Manifest, RepoIndex};
+use crate::extensions::net_guard::public_url;
 use crate::extensions::runtime::{self, HTTP, SOURCE_HTTP};
 use crate::extensions::wasm;
 
@@ -43,15 +44,23 @@ pub fn read_installed(dir: &Path, id: &str) -> Result<Manifest, String> {
 }
 
 async fn get_bytes(url: &Url) -> Result<Vec<u8>, String> {
-    let res = HTTP.get(url.clone()).send().await.map_err(|e| format!("Failed to fetch {url}: {e}"))?;
+    let mut res = HTTP.get(url.clone()).send().await.map_err(|e| format!("Failed to fetch {url}: {e}"))?;
     if !res.status().is_success() {
         return Err(format!("Failed to fetch {url}: HTTP {}", res.status()));
     }
-    let bytes = res.bytes().await.map_err(|e| format!("Failed to read {url}: {e}"))?;
-    if bytes.len() > MAX_DOWNLOAD {
-        return Err(format!("{url} is larger than {} MB", MAX_DOWNLOAD >> 20));
+    let too_large = || format!("{url} is larger than {} MB", MAX_DOWNLOAD >> 20);
+    if res.content_length().is_some_and(|n| n > MAX_DOWNLOAD as u64) {
+        return Err(too_large());
     }
-    Ok(bytes.to_vec())
+    // Read in chunks: a body bigger than the limit is refused before it fills memory.
+    let mut bytes = Vec::new();
+    while let Some(chunk) = res.chunk().await.map_err(|e| format!("Failed to read {url}: {e}"))? {
+        if bytes.len() + chunk.len() > MAX_DOWNLOAD {
+            return Err(too_large());
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    Ok(bytes)
 }
 
 async fn get_text(url: &Url) -> Result<String, String> {
@@ -109,7 +118,12 @@ pub async fn fetch_repo(url: &str) -> Result<RepoIndex, String> {
 pub async fn install_extension<R: Runtime>(app: AppHandle<R>, repo_url: &str, id: &str) -> Result<Manifest, String> {
     let index = fetch_repo(repo_url).await?;
     let mut manifest = index.sources.into_iter().find(|m| m.id == id).ok_or(format!("{id} not found in repo"))?;
-    let code_url = Url::parse(repo_url).and_then(|u| u.join(&manifest.file)).map_err(|e| e.to_string())?;
+    let repo = Url::parse(repo_url).map_err(|e| e.to_string())?;
+    let code_url = repo.join(&manifest.file).map_err(|e| e.to_string())?;
+    // A repo may live on this computer (a dev repo), but a public repo can't send installs into the local network.
+    if !public_url(&code_url) && public_url(&repo) {
+        return Err(format!("{id}: refused to download from {code_url}: it points to this computer or the local network"));
+    }
     let files = if manifest.is_wasm() {
         unpack_package(&get_bytes(&code_url).await?)?
     } else {
@@ -168,7 +182,7 @@ pub async fn check_sites(urls: Vec<String>) -> Vec<SiteStatus> {
     stream::iter(urls.into_iter().take(1000))
         .map(|url| async move {
             let status = match Url::parse(&url) {
-                Ok(u) if crate::extensions::net_guard::public_url(&u) => SOURCE_HTTP
+                Ok(u) if public_url(&u) => SOURCE_HTTP
                     .get(u)
                     .timeout(std::time::Duration::from_secs(8))
                     .send()

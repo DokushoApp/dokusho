@@ -6,6 +6,7 @@ import {Input} from "@/components/ui/input";
 import {Label} from "@/components/ui/label";
 import Segmented from "@/components/base/Segmented.jsx";
 import {saveSettingsAtom, settingsAtom} from "@/store/settings";
+import {useSettingMatch} from "@/components/settings/SettingRow.jsx";
 import {BUILT_IN, COLOR_FIELDS, contrast, isHex, resolveTheme} from "@/lib/themes.js";
 import {cn} from "@/lib/utils";
 
@@ -76,7 +77,7 @@ const ThemeSettings = () => {
   const all = [...BUILT_IN, ...custom];
   const inUse = resolveTheme(all, settings.theme_id).id;
 
-  const update = (patch) => { setSettings(s => ({...s, ...patch})); setTimeout(() => saveSettings(), 0); };
+  const update = (patch) => { setSettings(s => ({...s, ...patch})); saveSettings(); };
   const copy = (t) => {
     const id = `custom-${Date.now().toString(36)}`;
     update({custom_themes: [...custom, {id, name: `${t.name} copy`, dark: t.dark, light: t.light}], theme_id: id});
@@ -88,9 +89,11 @@ const ThemeSettings = () => {
     update({custom_themes: custom.filter(c => c.id !== t.id)}); // falls back to Lacquer if it was in use
   };
   const editingTheme = custom.find(c => c.id === editing);
+  const shown = useSettingMatch("Theme colours palette accent custom new theme", ...all.map(t => t.name));
+  if (!shown) return null;
 
   return (
-    <div className="border-b py-4">
+    <div data-setting className="border-b py-4">
       <div className="flex items-end justify-between gap-4 pb-3">
         <div>
           <p className="text-sm font-bold">Theme</p>

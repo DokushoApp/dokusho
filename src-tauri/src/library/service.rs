@@ -65,11 +65,17 @@ mod tests {
             assert_eq!(fs::read(out.join("v2_001.jpg")).unwrap(), b"two");
         }
         assert!(!base.join("evil.jpg").exists());
+        assert!(find_cover_image(&out_dir).unwrap().ends_with("v1_001.jpg"));
+        fs::write(out_dir.join("zz_cover.png"), b"c").unwrap();
+        assert!(find_cover_image(&out_dir).unwrap().ends_with("zz_cover.png"));
+        assert_eq!(find_cover_image(&src.join("v1").join("missing")), None);
+        fs::remove_file(src.join("v1/001.jpg")).unwrap();
+        assert_eq!(find_cover_image(&src.join("v1")), None); // folder with no images
         fs::remove_dir_all(base).unwrap();
     }
 }
 
-const IMAGE_EXTENSIONS: [&str; 4] = [".jpg", ".jpeg", ".png", ".webp"];
+const IMAGE_EXTENSIONS: [&str; 5] = [".jpg", ".jpeg", ".png", ".webp", ".gif"];
 
 fn is_image(name: &str) -> bool {
     let name = name.to_lowercase();
@@ -89,15 +95,15 @@ pub fn import<R: Runtime>(app: &AppHandle<R>, source: &Path, cbz: bool) -> Resul
     let dir = app.path().app_data_dir().map_err(|err| err.to_string())?.join("library").join(&id);
     fs::create_dir_all(&dir).map_err(|err| err.to_string())?;
     let copied = if cbz { extract_cbz_file(source, &dir) } else { copy_folder_images(source, &dir) };
-    if let Err(err) = copied {
-        let _ = fs::remove_dir_all(&dir); // no half-copied folders left behind
-        return Err(err);
-    }
-    Ok(Imported {
-        id,
-        path: dir.to_str().ok_or("Library path is not valid UTF-8")?.to_string(),
-        cover: find_cover_image(&dir).unwrap_or_default(),
-    })
+    let cover = copied.and_then(|()| find_cover_image(&dir).ok_or("No JPG, PNG, WebP or GIF pages found".to_string()));
+    let cover = match cover {
+        Ok(cover) => cover,
+        Err(err) => {
+            let _ = fs::remove_dir_all(&dir); // no half-copied or empty folders left behind
+            return Err(err);
+        }
+    };
+    Ok(Imported { id, path: dir.to_str().ok_or("Library path is not valid UTF-8")?.to_string(), cover })
 }
 
 fn extract_cbz_file(cbz_path: &Path, destination: &Path) -> Result<(), String> {
@@ -134,52 +140,13 @@ fn copy_folder_images(source: &Path, destination: &Path) -> Result<(), String> {
     walk(source, source, destination).map_err(|err| err.to_string())
 }
 
-// Function to find a suitable cover image in the manga directory
+/// The cover: the first image named like "cover", else the first image by name. None when there are no images.
 fn find_cover_image(manga_dir: &Path) -> Option<String> {
-    let image_extensions = IMAGE_EXTENSIONS;
-    let cover_keywords = ["cover", "front", "001", "page1", "page01", "0001"];
-
-    // Try to find a file that looks like a cover
-    if let Ok(entries) = fs::read_dir(manga_dir) {
-        // First pass: look for files with cover keywords
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path.is_file() {
-                if let Some(file_name) = path.file_name() {
-                    let file_name_str = file_name.to_string_lossy().to_lowercase();
-
-                    // Check if filename contains cover keywords
-                    if cover_keywords
-                        .iter()
-                        .any(|keyword| file_name_str.contains(keyword))
-                        && image_extensions
-                        .iter()
-                        .any(|ext| file_name_str.ends_with(ext))
-                    {
-                        return path.to_str().map(|s| s.to_string());
-                    }
-                }
-            }
-        }
-    }
-
-    // Second pass: just take the first image file
-    if let Ok(entries) = fs::read_dir(manga_dir) {
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path.is_file() {
-                if let Some(file_name) = path.file_name() {
-                    let file_name_str = file_name.to_string_lossy().to_lowercase();
-
-                    if image_extensions
-                        .iter()
-                        .any(|ext| file_name_str.ends_with(ext))
-                    {
-                        return path.to_str().map(|s| s.to_string());
-                    }
-                }
-            }
-        }
-    }
-    None
+    let mut names: Vec<String> = fs::read_dir(manga_dir).ok()?.flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| is_image(n))
+        .collect();
+    names.sort(); // read_dir has no fixed order
+    let cover = names.iter().find(|n| n.to_lowercase().contains("cover")).or(names.first())?;
+    manga_dir.join(cover).to_str().map(String::from)
 }
