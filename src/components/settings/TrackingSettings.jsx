@@ -4,7 +4,8 @@ import {invoke} from "@tauri-apps/api/core";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/ui/dialog";
-import SettingRow, {SettingsGroup, SettingsSection} from "@/components/settings/SettingRow.jsx";
+import SettingRow, {SettingsGroup} from "@/components/settings/SettingRow.jsx";
+import {ExploreDatabaseRow} from "@/components/settings/ExtensionSettings.jsx";
 import {linkTrackersAtom, trackingAtom, updateTrackingAtom} from "@/store/tracking.js";
 import {mangaListAtom} from "@/store/library.js";
 import {seriesKey} from "@/store/reads.js";
@@ -90,6 +91,13 @@ const LinkDialog = ({tracker, series, onClose}) => {
 };
 
 /** Settings → Tracking: tracker accounts, and library series whose last sync failed or isn't linked. */
+/** Sources → More options. */
+export const LaterTrackersRow = () => (
+  <SettingRow label="AniList and MyAnimeList" description="Explore reads them already. Syncing needs an app registration with each site; it comes later." keywords="tracker sync">
+    <span className="text-sm text-dim">Read-only</span>
+  </SettingRow>
+);
+
 export default function TrackingSettings() {
   const tracking = useAtomValue(trackingAtom);
   const update = useSetAtom(updateTrackingAtom);
@@ -106,8 +114,9 @@ export default function TrackingSettings() {
     .map(([id, r]) => ({series, tracker: trackerOf(id), error: r.error})));
 
   return (
-    <SettingsSection>
-      <SettingsGroup title="Accounts" description="When you finish a chapter of a series in your library, Dokusho moves your progress forward on these sites.">
+    <>
+      <SettingsGroup title="Explore and tracking" description="Explore lists series from open databases. Logged in to one, Dokusho moves your progress forward there when you finish a chapter of a series in your library.">
+        <ExploreDatabaseRow/>
         {TRACKERS.map(t => {
           const account = tracking.accounts[t.id];
           return (
@@ -118,9 +127,6 @@ export default function TrackingSettings() {
             </SettingRow>
           );
         })}
-        <SettingRow label="AniList and MyAnimeList" description="Explore reads them already. Syncing needs an app registration with each site; it comes later." keywords="tracker sync">
-          <span className="text-sm text-dim">Read-only</span>
-        </SettingRow>
       </SettingsGroup>
 
       {problems.length > 0 && (
@@ -137,6 +143,6 @@ export default function TrackingSettings() {
 
       {login && <LoginDialog tracker={login} onClose={() => setLogin(null)}/>}
       {linking && <LinkDialog {...linking} onClose={() => setLinking(null)}/>}
-    </SettingsSection>
+    </>
   );
 }

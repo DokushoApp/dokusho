@@ -8,7 +8,7 @@ import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {Skeleton} from "@/components/ui/skeleton";
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
-import SettingRow, {CONTROL, SettingsGroup, SettingsSection} from "@/components/settings/SettingRow.jsx";
+import SettingRow, {CONTROL, SettingsSection} from "@/components/settings/SettingRow.jsx";
 import Segmented from "@/components/base/Segmented.jsx";
 import {activeReposAtom, communitySourcesAtom, saveSettingsAtom, showNsfwAtom} from "@/store/settings";
 import {loadExtensionsAtom} from "@/store/extensions";
@@ -44,35 +44,41 @@ const SourceRow = ({source, down, meta, children}) => (
   </li>
 );
 
-/** Sources → Content; Settings search shows it too. */
-export const SourceContent = () => {
+/** Sources → More options. */
+export const AdultSourcesRow = () => {
   const [showNsfw, setShowNsfw] = useAtom(showNsfwAtom);
   const [, saveSettings] = useAtom(saveSettingsAtom);
-  const database = useAtomValue(exploreAtom).database ?? "all";
-  const updateExplore = useSetAtom(updateExploreAtom);
   return (
-    <SettingsGroup title="Content">
-      <SettingRow label="Show 18+ sources" htmlFor="show-nsfw" keywords="nsfw adult mature"
-                  description="List sources marked 18+ under Available. Installed ones always show.">
-        <Switch id="show-nsfw" checked={showNsfw} onCheckedChange={v => { setShowNsfw(v); saveSettings(); }}/>
-      </SettingRow>
-      <SettingRow label="Explore lists series from" htmlFor="explore-db" keywords="explore databases anilist mangaupdates kitsu myanimelist mal"
-                  description="Where Explore finds series to show. They're matched to your sources when you open them.">
-        <Select value={database} onValueChange={v => updateExplore(x => ({...x, database: v}))}>
-          <SelectTrigger id="explore-db" className={CONTROL}><SelectValue/></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All databases</SelectItem>
-            {DATABASES.map(d => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
-          </SelectContent>
-        </Select>
-      </SettingRow>
-    </SettingsGroup>
+    <SettingRow label="Show 18+ sources" htmlFor="show-nsfw" keywords="nsfw adult mature"
+                description="List sources marked 18+ under Available. Installed ones always show.">
+      <Switch id="show-nsfw" checked={showNsfw} onCheckedChange={v => { setShowNsfw(v); saveSettings(); }}/>
+    </SettingRow>
   );
 };
 
+/** Sources → Explore and tracking. */
+export const ExploreDatabaseRow = () => {
+  const database = useAtomValue(exploreAtom).database ?? "all";
+  const updateExplore = useSetAtom(updateExploreAtom);
+  return (
+    <SettingRow label="Explore lists series from" htmlFor="explore-db" keywords="explore databases anilist mangaupdates kitsu myanimelist mal"
+                description="Where Explore finds series to show. They're matched to your sources when you open them.">
+      <Select value={database} onValueChange={v => updateExplore(x => ({...x, database: v}))}>
+        <SelectTrigger id="explore-db" className={CONTROL}><SelectValue/></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">All databases</SelectItem>
+          {DATABASES.map(d => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    </SettingRow>
+  );
+};
+
+const toRepos = () => document.getElementById("repos")?.scrollIntoView({behavior: "smooth"});
+
 const Empty = ({children}) => <p className="border-b py-5 text-sm text-muted-foreground">{children}</p>;
 
-const ExtensionSettings = ({go}) => {
+const ExtensionSettings = () => {
   const repos = useAtomValue(activeReposAtom);
   const community = useAtomValue(communitySourcesAtom);
   const showNsfw = useAtomValue(showNsfwAtom);
@@ -205,11 +211,11 @@ const ExtensionSettings = ({go}) => {
       ) : shown.length === 0 ? (
         <Empty>
           {repos.length === 0 ? (community
-              ? <>No repos yet. <Button variant="link" className="h-auto px-0" onClick={() => go("repos")}>Add one in Repos</Button></>
-              : <>Community sources are off. <Button variant="link" className="h-auto px-0" onClick={() => go("repos")}>Turn them on in Repos</Button></>)
+              ? <>No repos yet. <Button variant="link" className="h-auto px-0" onClick={toRepos}>Add one in Repos</Button></>
+              : <>Community sources are off. <Button variant="link" className="h-auto px-0" onClick={toRepos}>Turn them on in Repos</Button></>)
             : failedRepos === repos.length ? (community
               ? "None of your repos could be loaded. Check the addresses in Repos, or try again."
-              : <>The official source list couldn't be loaded. <Button variant="link" className="h-auto px-0" onClick={() => go("repos")}>Turn on community sources in Repos</Button> to add another repo.</>)
+              : <>The official source list couldn't be loaded. <Button variant="link" className="h-auto px-0" onClick={toRepos}>Turn on community sources in Repos</Button> to add another repo.</>)
             : filtering ? "No sources match. Try another name or language."
             : down.length ? "Every other source's site isn't responding right now."
             : "Every source in your repos is installed."}
@@ -230,8 +236,6 @@ const ExtensionSettings = ({go}) => {
           {showDown ? `Hide ${down.length} not responding` : `Show ${down.length} whose site isn't responding`}
         </Button>
       )}
-
-      <div className="mt-10"><SourceContent/></div>
     </SettingsSection>
   );
 };
