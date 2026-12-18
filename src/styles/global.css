@@ -123,8 +123,11 @@
 
 @theme inline {
     --font-sans: "Zen Kaku Gothic New", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", "Noto Sans CJK JP", system-ui, sans-serif;
-    /* Short type scale: 12 / 13 / 14 / 16 / 20 / display 40 */
-    --text-meta: 0.8125rem;
+    /* Short type scale: 13 / 14 / 15 / 17 / 20 / display 40 (one step up from Tailwind's: user 2026-12-18) */
+    --text-xs: 0.8125rem;
+    --text-sm: 0.9375rem;
+    --text-base: 1.0625rem;
+    --text-meta: 0.875rem;
     --text-meta--line-height: 1.35;
     --text-display: 2.5rem;
     --text-display--line-height: 1.12;

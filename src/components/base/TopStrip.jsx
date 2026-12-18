@@ -35,7 +35,7 @@ export function TopStrip({children}) {
           </Tooltip>
         )}
         <div ref={setSlot} data-tauri-drag-region
-             className="absolute inset-y-0 right-4 flex min-w-0 items-center gap-2.5 text-[13px] transition-[left] duration-[240ms]"
+             className="absolute inset-y-0 right-4 flex min-w-0 items-center gap-2.5 text-[14px] transition-[left] duration-[240ms]"
              style={{left: `calc(max(${expanded ? WIDE : RAIL}px, var(--toggle-end)) + 20px)`}}/>
       </div>
       {children}

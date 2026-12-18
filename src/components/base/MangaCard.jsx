@@ -60,11 +60,11 @@ const MangaCard = ({manga, isLibrary, badge, why, onHide}) => {
               />
             ) : null}
             {badge && (
-              <span className="absolute top-1.5 right-1.5 rounded-full bg-[rgba(8,6,5,.6)] px-1.5 py-0.5 text-[11px] leading-4 font-bold tabular-nums text-[#F4EEE6] backdrop-blur-sm">{badge}</span>
+              <span className="absolute top-1.5 right-1.5 rounded-full bg-[rgba(8,6,5,.6)] px-1.5 py-0.5 text-[12px] leading-4 font-bold tabular-nums text-[#F4EEE6] backdrop-blur-sm">{badge}</span>
             )}
             {/* Poster: title and place on the cover over a scrim (fixed colours: it sits on artwork in both themes). */}
             <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-[rgba(8,6,5,.92)] via-[rgba(8,6,5,.6)] via-55% to-transparent px-2.5 pt-10 pb-3 text-[#F4EEE6]">
-              <h3 className="line-clamp-2 text-[13px] leading-[1.35] font-bold">{manga.title}</h3>
+              <h3 className="line-clamp-2 text-[15px] leading-[1.35] font-bold">{manga.title}</h3>
               {isLibrary ? (
                 <div className="mt-0.5 flex items-baseline justify-between gap-2 text-meta text-[rgba(244,238,230,.75)]">
                   <span className="truncate">

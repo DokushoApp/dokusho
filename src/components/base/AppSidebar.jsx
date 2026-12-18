@@ -32,7 +32,7 @@ function Item({to, end, icon: Icon, title, expanded}) {
     <Tooltip>
       <TooltipTrigger asChild>
         <NavLink to={to} end={end} aria-label={title} aria-current={active ? "page" : undefined}
-                 className={cn("flex h-[38px] w-full shrink-0 items-center gap-3 rounded-[9px] pl-[19px] text-[13.5px] whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                 className={cn("flex h-[38px] w-full shrink-0 items-center gap-3 rounded-[9px] pl-[19px] text-[14.5px] whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                    active ? "bg-primary font-bold text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
           <Icon className="size-[18px] shrink-0"/>
           <span className={cn("transition-opacity duration-150", !expanded && "opacity-0")}>{title}</span>
