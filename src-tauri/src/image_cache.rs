@@ -63,7 +63,16 @@ pub fn put(source: &str, url: &str, content_type: &str, bytes: &[u8]) {
     if bytes.is_empty() || bytes.len() > MAX_ITEM {
         return;
     }
-    write(dir, &key(source, url), content_type, bytes);
+    if content_type.contains("png") {
+        // Re-encoding takes a moment: off the request path, so the page shows first.
+        let (dir, key, bytes) = (dir.clone(), key(source, url), bytes.to_vec());
+        std::thread::spawn(move || {
+            let (content_type, bytes) = shrink("image/png", bytes);
+            write(&dir, &key, &content_type, &bytes);
+        });
+    } else {
+        write(dir, &key(source, url), content_type, bytes);
+    }
     if PUTS.fetch_add(1, Ordering::Relaxed) % TRIM_EVERY == TRIM_EVERY - 1 {
         let dir = dir.clone();
         std::thread::spawn(move || trim(&dir, CAP));
@@ -84,6 +93,29 @@ fn write(dir: &Path, key: &str, content_type: &str, bytes: &[u8]) {
     if fs::write(&tmp, data).is_ok() {
         let _ = fs::rename(&tmp, &path);
     }
+}
+
+/// PNG → lossless WebP when that is smaller (same pixels, often 20–40% fewer bytes). Anything else, a 16-bit PNG
+/// (WebP holds 8 bits) or a PNG that won't decode comes back as it was: JPEG and others are never re-encoded.
+pub fn shrink(content_type: &str, bytes: Vec<u8>) -> (String, Vec<u8>) {
+    use image::{ColorType, DynamicImage, ImageFormat};
+    let original = || (content_type.to_string(), bytes.clone());
+    if !content_type.contains("png") {
+        return original();
+    }
+    let Ok(img) = image::load_from_memory_with_format(&bytes, ImageFormat::Png) else { return original() };
+    let img = match img.color() {
+        ColorType::Rgb8 | ColorType::Rgba8 => img,
+        ColorType::L8 => DynamicImage::ImageRgb8(img.to_rgb8()),
+        ColorType::La8 => DynamicImage::ImageRgba8(img.to_rgba8()),
+        _ => return original(),
+    };
+    let mut out = Vec::new();
+    let encoder = image::codecs::webp::WebPEncoder::new_lossless(&mut out);
+    if img.write_with_encoder(encoder).is_err() || out.len() >= bytes.len() {
+        return original();
+    }
+    ("image/webp".into(), out)
 }
 
 /// Delete least recently used files until the folder is under 80% of `cap`.
@@ -154,6 +186,22 @@ mod tests {
         fs::write(&path, b"other\0image/png\0x").unwrap();
         assert_eq!(read(&dir, "src\nhttps://a/1.jpg"), None);
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn png_becomes_identical_webp() {
+        let img = image::RgbImage::from_fn(64, 64, |x, y| image::Rgb([(x * 4) as u8, (y * 4) as u8, 128]));
+        let mut png = Vec::new();
+        image::DynamicImage::ImageRgb8(img.clone()).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+        let (ct, webp) = shrink("image/png", png.clone());
+        if ct == "image/webp" {
+            assert!(webp.len() < png.len());
+            assert_eq!(image::load_from_memory(&webp).unwrap().to_rgb8(), img); // lossless: same pixels
+        } else {
+            assert_eq!(webp, png); // not smaller: kept as is
+        }
+        assert_eq!(shrink("image/jpeg", vec![1, 2, 3]), ("image/jpeg".into(), vec![1, 2, 3]));
+        assert_eq!(shrink("image/png", vec![1, 2, 3]), ("image/png".into(), vec![1, 2, 3])); // broken png: as is
     }
 
     #[test]
