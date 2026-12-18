@@ -1,4 +1,4 @@
-import React, {useEffect} from 'react';
+import React, {useEffect, useMemo} from 'react';
 import {useLocation, useNavigate} from 'react-router';
 import {Button} from '@/components/ui/button.jsx';
 import MangaReader from '@/components/reader/MangaReader.jsx';
@@ -12,7 +12,8 @@ import {linkTrackersAtom, trackingAtom, updateTrackingAtom} from '@/store/tracki
 import {mangaListAtom} from '@/store/library.js';
 import {isInLibrary} from '@/hooks/useMangaLibrary.js';
 import {queueProgress} from '@/lib/trackers.js';
-import {chapterRows, readKey} from '@/lib/chapters.js';
+import {readKey} from '@/lib/chapters.js';
+import {readingOrder} from '@/lib/chapterFlow.js';
 import useFetchMangaDetails from "@/hooks/useFetchMangaDetails.js";
 import {useSeriesReaderPrefs} from "@/hooks/useReaderPrefs.js";
 import {modeFromDetails, modeFromPages, pickMode} from "@/lib/readingMode.js";
@@ -48,8 +49,8 @@ const Reader = () => {
   const linkTrackers = useSetAtom(linkTrackersAtom);
   const updateTracking = useSetAtom(updateTrackingAtom);
   // Finished a library chapter: tell the logged-in trackers (lib/trackers.js waits, batches and retries).
-  const track = () => {
-    if (!Object.keys(tracking.accounts).length || chapter?.number == null || !isInLibrary(library, manga)) return;
+  const track = (chapter) => {
+    if (!Object.keys(tracking.accounts).length || chapter.number == null || !isInLibrary(library, manga)) return;
     const key = seriesKey(manga);
     queueProgress({
       key, title: manga.title, chapter: Math.floor(Number(chapter.number)), tracking,
@@ -71,13 +72,11 @@ const Reader = () => {
     return () => { cancelled = true; };
   }, [manga, prefs.known, loading, detailsLoading, pages, details]);
 
-  // Official-site-only chapters can't be read here: skip them in navigation and progress. Newest first.
-  const readable = chapters.filter(c => !c.externalUrl);
-  // Next/previous step over chapters, not versions: another group's copy of this chapter isn't "next".
-  const rows = chapterRows(readable, preferred).map(r => r.chapter);
-  const at = chapter ? rows.findIndex(c => readKey(c) === readKey(chapter)) : -1;
+  // One row per chapter, oldest first: the reader runs on from one to the next, stepping over versions (another
+  // group's copy of this chapter isn't "next") and official-site-only chapters, which also don't count in progress.
+  const order = useMemo(() => readingOrder(chapters, preferred), [chapters, preferred]);
+  const rows = order.filter(r => !r.external);
   const back = () => navigate(-1);
-  const open = (c) => navigate('/reader', {state: {manga, chapter: c}, replace: true});
 
   if (!manga || !chapter) {
     return <Notice title="Nothing to read"><Button variant="outline" onClick={back}>Back</Button></Notice>;
@@ -118,17 +117,15 @@ const Reader = () => {
         pages={pages.pages}
         manga={manga}
         chapter={chapter}
+        order={order}
         prefs={prefs}
         initialPage={chapter.page ?? 0} // Continue and History pass the saved chapter, which carries its page
-        prevChapter={at === -1 ? null : rows[at + 1] ?? null}
-        nextChapter={at > 0 ? rows[at - 1] : null}
-        onOpenChapter={open}
         onClose={back}
-        onProgress={(page, atEnd) => {
-          markChapterRead(manga, chapter, rows, page);
-          recordRead({manga, chapter, page});
-          if (atEnd) { markRead({manga, keys: [readKey(chapter)], read: true}); track(); } // reached the end
+        onPosition={(c, page) => {
+          markChapterRead(manga, c, rows, page);
+          recordRead({manga, chapter: c, page});
         }}
+        onFinish={(c) => { markRead({manga, keys: [readKey(c)], read: true}); track(c); }}
       />
     </div>
   );

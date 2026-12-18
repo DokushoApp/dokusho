@@ -14,6 +14,13 @@ async function localPages(path) {
     .map(name => imageUrl('local', `${path}/${name}`));
 }
 
+/** Image URLs for one chapter, ready for <img src>. A downloaded chapter reads from disk, with no network at all. */
+export const fetchPages = (manga, chapter) => manga.source_id === 'local'
+  ? localPages(manga.path)
+  : downloadedPages(manga, chapter).catch(() => null).then(files => files
+    ? files.map(f => imageUrl('local', f))
+    : callSource(manga.source_id, 'getPages', chapter.id, manga.id).then(urls => urls.map(u => imageUrl(manga.source_id, u))));
+
 /** `pages.pages` is a list of image URLs ready for <img src>. */
 const useFetchMangaPages = (manga, chapter) => {
   const [loading, setLoading] = useState(true);
@@ -26,13 +33,7 @@ const useFetchMangaPages = (manga, chapter) => {
     let cancelled = false;
     setLoading(true);
     setError(null);
-    const request = manga.source_id === 'local'
-      ? localPages(manga.path)
-      // A downloaded chapter reads from disk, with no network at all.
-      : downloadedPages(manga, chapter).catch(() => null).then(files => files
-        ? files.map(f => imageUrl('local', f))
-        : callSource(manga.source_id, 'getPages', chapter.id, manga.id).then(urls => urls.map(u => imageUrl(manga.source_id, u))));
-    request
+    fetchPages(manga, chapter)
       .then(urls => !cancelled && setPages({pages: urls}))
       .catch(err => !cancelled && setError(String(err)))
       .finally(() => !cancelled && setLoading(false));

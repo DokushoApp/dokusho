@@ -30,6 +30,8 @@ export const defaultSettings = {
   reading_page_layout:"one-page",
   reader_zoom:1.0,
   reader_fit:"height", // "height" = whole page in view | "width" = page fills the width
+  reader_strip_divider: "half", // between chapters in webtoon and vertical: "label" | "half" | "full" | "none"
+  reader_paged_divider: "page", // between chapters in the paged modes: "label" | "page" | "none"
   // Per series ("<source_id>:<id>"): reader choices made in the reader, plus the detected mode.
   series_reader: {},
   extension_repos: [DEFAULT_REPO],
@@ -56,6 +58,8 @@ export const readingModeAtom = focusAtom(settingsAtom, optic => optic.prop("read
 export const readerPageLayoutAtom = focusAtom(settingsAtom, optic => optic.prop("reading_page_layout"));
 export const readerZoomAtom = focusAtom(settingsAtom, optic => optic.prop("reader_zoom"));
 export const readerFitAtom = focusAtom(settingsAtom, optic => optic.prop("reader_fit"));
+export const readerStripDividerAtom = focusAtom(settingsAtom, optic => optic.prop("reader_strip_divider"));
+export const readerPagedDividerAtom = focusAtom(settingsAtom, optic => optic.prop("reader_paged_divider"));
 export const seriesReaderAtom = focusAtom(settingsAtom, optic => optic.prop("series_reader"));
 export const communitySourcesAtom = focusAtom(settingsAtom, optic => optic.prop("community_sources"));
 /** Repos in use: all of them with community sources on, else only the official one. */
