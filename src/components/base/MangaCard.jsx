@@ -1,6 +1,6 @@
 import React, {useState} from 'react';
 import {useNavigate} from "react-router";
-import {Bookmark, BookOpen, FolderInput, Info, Trash2} from 'lucide-react';
+import {Bookmark, BookOpen, EyeOff, FolderInput, Info, Trash2} from 'lucide-react';
 import {useAtomValue} from "jotai";
 import {categoriesAtom} from "@/store/settings.js";
 import {mangaListAtom} from "@/store/library.js";
@@ -17,15 +17,18 @@ import {
 } from "@/components/ui/context-menu";
 import {imageUrl} from "@/lib/sources";
 import {isInLibrary, useMangaLibrary} from "@/hooks/useMangaLibrary.js";
+import {exploreAtom, linkOf} from "@/store/explore.js";
+import {isDb} from "@/lib/opendata/index.js";
 
 export const chapterLabel = (c) => c?.number != null ? `Ch. ${c.number}` : (c?.title || 'Chapter');
 
-/** A poster: title (and, in Library, where you are; elsewhere "In library") on the cover. Same card everywhere. */
-const MangaCard = ({manga, isLibrary}) => {
+/** A poster: title (and, in Library, where you are; elsewhere "In library") on the cover. Same card everywhere.
+ *  Explore adds `badge` (match %) on the cover, `why` (the reason it was picked) under it, and `onHide`. */
+const MangaCard = ({manga, isLibrary, badge, why, onHide}) => {
   const navigate = useNavigate();
   const categories = useAtomValue(categoriesAtom);
   const mangaList = useAtomValue(mangaListAtom);
-  const {addMangaToLibrary, updateMangaCategory, deleteMangaFromLibrary} = useMangaLibrary();
+  const {addMangaToLibrary, deleteMangaFromLibrary} = useMangaLibrary();
   const [broken, setBroken] = useState(false);
 
   const inLibrary = isInLibrary(mangaList, manga);
@@ -33,7 +36,10 @@ const MangaCard = ({manga, isLibrary}) => {
   const marks = readsOf(useAtomValue(readsAtom), manga);
   const read = Math.min(marks ? marks.read.length : manga.chapters_read || 0, total || Infinity);
 
-  const openDetails = () => navigate('/manga', {state: {manga}});
+  // Explore's database series open the source series picked for them ("Read with…"), else their info page.
+  const db = isDb(manga.source_id);
+  const linked = linkOf(useAtomValue(exploreAtom).links, manga);
+  const openDetails = () => db && !linked ? navigate('/info', {state: {item: manga}}) : navigate('/manga', {state: {manga: db ? linked : manga}});
   const continueReading = () => manga.last_read
     ? navigate('/reader', {state: {manga, chapter: manga.last_read}})
     : openDetails();
@@ -53,6 +59,9 @@ const MangaCard = ({manga, isLibrary}) => {
                 onError={() => setBroken(true)}
               />
             ) : null}
+            {badge && (
+              <span className="absolute top-1.5 right-1.5 rounded-full bg-[rgba(8,6,5,.6)] px-1.5 py-0.5 text-[11px] leading-4 font-bold tabular-nums text-[#F4EEE6] backdrop-blur-sm">{badge}</span>
+            )}
             {/* Poster: title and place on the cover over a scrim (fixed colours: it sits on artwork in both themes). */}
             <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-[rgba(8,6,5,.92)] via-[rgba(8,6,5,.6)] via-55% to-transparent px-2.5 pt-10 pb-3 text-[#F4EEE6]">
               <h3 className="line-clamp-2 text-[13px] leading-[1.35] font-bold">{manga.title}</h3>
@@ -70,11 +79,13 @@ const MangaCard = ({manga, isLibrary}) => {
               )}
             </div>
           </div>
+          {why && <p className="mt-1.5 truncate text-meta text-muted-foreground" title={why}>{why}</p>}
         </button>
       </ContextMenuTrigger>
 
       <ContextMenuContent className="w-56">
         <ContextMenuItem onClick={openDetails}><Info/>Details</ContextMenuItem>
+        {!db && <>
         <ContextMenuItem onClick={continueReading}>
           <BookOpen/>{manga.last_read ? `Continue ${chapterLabel(manga.last_read)}` : 'Start reading'}
         </ContextMenuItem>
@@ -85,13 +96,20 @@ const MangaCard = ({manga, isLibrary}) => {
             {categories.map(category => (
               <ContextMenuItem
                 key={category.id}
-                onClick={() => inLibrary ? updateMangaCategory(manga, category.id) : addMangaToLibrary(manga, category.id)}
+                onClick={() => addMangaToLibrary(manga, category.id)}
               >
                 {category.name}
               </ContextMenuItem>
             ))}
           </ContextMenuSubContent>
         </ContextMenuSub>
+        </>}
+        {onHide && (
+          <>
+            <ContextMenuSeparator/>
+            <ContextMenuItem onClick={() => onHide(manga)}><EyeOff/>Not interested</ContextMenuItem>
+          </>
+        )}
         {inLibrary && (
           <>
             <ContextMenuSeparator/>

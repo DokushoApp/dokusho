@@ -1,5 +1,9 @@
 import React, {useEffect, useState} from 'react';
 import {Outlet, useLocation, useNavigate} from 'react-router';
+import {logEvent} from '@/lib/events.js';
+import {initializeExploreAtom} from '@/store/explore.js';
+import {initializeTrackingAtom} from '@/store/tracking.js';
+import {initializeDownloadsAtom} from '@/store/downloads.js';
 import {useAtom, useAtomValue} from "jotai";
 import {focusAtom} from "jotai-optics";
 import {useMediaQuery} from "@uidotdev/usehooks";
@@ -30,6 +34,9 @@ const Base = () => {
   const [, initializeExtensions] = useAtom(loadExtensionsAtom);
   const [, initializeHistory] = useAtom(initializeHistoryAtom);
   const [, initializeReads] = useAtom(initializeReadsAtom);
+  const [, initializeExplore] = useAtom(initializeExploreAtom);
+  const [, initializeTracking] = useAtom(initializeTrackingAtom);
+  const [, initializeDownloads] = useAtom(initializeDownloadsAtom);
   // Narrow windows (split view) get the icon rail; wide ones follow the user's choice.
   const wide = useMediaQuery("(min-width: 1024px)");
   const {pathname} = useLocation();
@@ -42,7 +49,11 @@ const Base = () => {
     initializeExtensions();
     initializeHistory();
     initializeReads();
+    initializeExplore();
+    initializeTracking();
+    initializeDownloads().catch(() => {});
   }, []);
+  useEffect(() => logEvent("screen", {value: pathname}), [pathname]);
 
   // ⌘[ / Ctrl+[ goes back, like every Mac app
   useEffect(() => {
@@ -78,7 +89,7 @@ const Base = () => {
 
   const setOpen = (open) => {
     setCollapsed(!open);
-    setTimeout(() => saveSettings(), 0);
+    saveSettings();
   };
 
   return (

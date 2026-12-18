@@ -12,7 +12,7 @@ export const RAIL = 88;
 
 const NAV = [
   {title: "Library", url: "/", icon: BookOpen, end: true},
-  {title: "Browse", url: "/browse", icon: Compass},
+  {title: "Explore", url: "/browse", icon: Compass},
   {title: "History", url: "/history", icon: History},
 ];
 

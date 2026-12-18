@@ -6,10 +6,7 @@ export {seriesKey};
 // Field names are the global settings' names, so a series entry reads like settings.json.
 const FIELDS = {mode: 'reading_mode', layout: 'reading_page_layout', fit: 'reader_fit', zoom: 'reader_zoom'};
 
-const useSave = () => {
-  const saveSettings = useSetAtom(saveSettingsAtom);
-  return () => setTimeout(() => saveSettings(), 0);
-};
+const useSave = () => useSetAtom(saveSettingsAtom);
 
 /** The reader defaults from Settings → Reader: {mode, layout, fit, zoom, set(field, value)}. */
 export function useGlobalReaderPrefs() {

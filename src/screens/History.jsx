@@ -32,11 +32,15 @@ function History() {
 
   return (
     <Screen>
+      <ScreenHeader title="History" meta={history.length ? `${history.length} chapters read` : null}>
+        {history.length > 0 && (
+          <div className="flex w-full max-w-4xl justify-end">
+            <Button variant="ghost" onClick={() => setConfirmClear(true)}>Clear history</Button>
+          </div>
+        )}
+      </ScreenHeader>
       {/* A reading list, not a grid: capped at 56rem so a row's title and date stay within one glance. */}
       <div className="flex max-w-4xl flex-col gap-6">
-        <ScreenHeader title="History" meta={history.length ? `${history.length} chapters read` : null}>
-          {history.length > 0 && <Button variant="ghost" onClick={() => setConfirmClear(true)}>Clear history</Button>}
-        </ScreenHeader>
         {groups.length === 0 ? (
           <div className="flex flex-col items-start gap-3 py-16">
             <h2 className="text-xl font-bold">Nothing read yet</h2>

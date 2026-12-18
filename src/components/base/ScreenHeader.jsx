@@ -1,15 +1,28 @@
 import React, {useLayoutEffect, useRef} from "react";
 import {useLocation, useNavigationType} from "react-router";
+import {useAtomValue} from "jotai";
+import {settingsAtom} from "@/store/settings";
+import {TopBar} from "@/components/base/TopStrip.jsx";
+import StickyBar from "@/components/base/StickyBar.jsx";
+import {cn} from "@/lib/utils";
 
-/** The one big heading every screen opens with; tools sit on the right and wrap below on narrow widths. */
-const ScreenHeader = ({title, meta, children}) => (
-  <header className="flex flex-wrap items-end gap-x-4 gap-y-4">
-    <div className="flex min-w-0 items-baseline gap-3">
-      <h1 className="text-display truncate">{title}</h1>
-      {meta && <p className="text-meta text-muted-foreground whitespace-nowrap @max-3xl:hidden">{meta}</p>}
-    </div>
-    {children && <div className="ml-auto flex items-center gap-2">{children}</div>}
-  </header>
+/**
+ * A screen's header in the compact view, the same from the start (DESIGN.md → Interaction → Scrolling): the title,
+ * and its meta in ash, sit in the window's top strip; the screen's tools (`children`: tabs or chips first, then
+ * search and buttons) form one row pinned at the top of the page. No big title that scrolls away.
+ */
+const ScreenHeader = ({title, meta, children, barClassName = "py-3"}) => (
+  <>
+    <TopBar>
+      <span className="min-w-0 truncate font-bold">{title}</span>
+      {meta && <span className="min-w-0 truncate text-muted-foreground">{meta}</span>}
+    </TopBar>
+    {children && (
+      <StickyBar pinned className={cn("-mt-7", barClassName)}>
+        <div className="flex flex-wrap items-end gap-x-4 gap-y-2">{children}</div>
+      </StickyBar>
+    )}
+  </>
 );
 
 export default ScreenHeader;
@@ -37,5 +50,12 @@ export const Screen = ({children, className = ""}) => {
   );
 };
 
-/** Shared cover grid: as many 140px+ columns as fit, one baseline per row. */
-export const gridClass = "grid grid-cols-[repeat(auto-fill,minmax(8.75rem,1fr))] gap-x-6 gap-y-8";
+// Settings → Appearance → Cover size; "medium" is what older versions saved for the default.
+const GRID = {
+  small: "grid grid-cols-[repeat(auto-fill,minmax(7.25rem,1fr))] gap-x-4 gap-y-6",
+  default: "grid grid-cols-[repeat(auto-fill,minmax(8.75rem,1fr))] gap-x-6 gap-y-8",
+  large: "grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-x-6 gap-y-8",
+};
+
+/** Shared cover grid: as many columns of the chosen cover size as fit, one baseline per row. */
+export const useGridClass = () => GRID[useAtomValue(settingsAtom).manga_card_size] ?? GRID.default;

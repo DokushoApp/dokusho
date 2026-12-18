@@ -7,7 +7,11 @@ import useFetchMangaChapters from "@/hooks/useFetchMangaChapters";
 import {useMangaLibrary} from "@/hooks/useMangaLibrary.js";
 import {useAtomValue, useSetAtom} from 'jotai';
 import {recordReadAtom} from '@/store/history.js';
-import {markReadAtom, readsAtom, readsOf} from '@/store/reads.js';
+import {markReadAtom, readsAtom, readsOf, seriesKey} from '@/store/reads.js';
+import {linkTrackersAtom, trackingAtom, updateTrackingAtom} from '@/store/tracking.js';
+import {mangaListAtom} from '@/store/library.js';
+import {isInLibrary} from '@/hooks/useMangaLibrary.js';
+import {queueProgress} from '@/lib/trackers.js';
 import {chapterRows, readKey} from '@/lib/chapters.js';
 import useFetchMangaDetails from "@/hooks/useFetchMangaDetails.js";
 import {useSeriesReaderPrefs} from "@/hooks/useReaderPrefs.js";
@@ -39,6 +43,20 @@ const Reader = () => {
   const {markChapterRead} = useMangaLibrary();
   const recordRead = useSetAtom(recordReadAtom);
   const markRead = useSetAtom(markReadAtom);
+  const tracking = useAtomValue(trackingAtom);
+  const library = useAtomValue(mangaListAtom);
+  const linkTrackers = useSetAtom(linkTrackersAtom);
+  const updateTracking = useSetAtom(updateTrackingAtom);
+  // Finished a library chapter: tell the logged-in trackers (lib/trackers.js waits, batches and retries).
+  const track = () => {
+    if (!Object.keys(tracking.accounts).length || chapter?.number == null || !isInLibrary(library, manga)) return;
+    const key = seriesKey(manga);
+    queueProgress({
+      key, title: manga.title, chapter: Math.floor(Number(chapter.number)), tracking,
+      link: (id, entry) => linkTrackers({key, entries: {[id]: entry}}),
+      report: (id, outcome) => updateTracking(t => ({...t, last: {...t.last, [key]: {...t.last[key], [id]: {at: Date.now(), ...outcome}}}})),
+    });
+  };
   const preferred = readsOf(useAtomValue(readsAtom), manga)?.group;
   const prefs = useSeriesReaderPrefs(manga);
   const {data: details, loading: detailsLoading} = useFetchMangaDetails(manga);
@@ -106,10 +124,10 @@ const Reader = () => {
         nextChapter={at > 0 ? rows[at - 1] : null}
         onOpenChapter={open}
         onClose={back}
-        onProgress={(page) => {
+        onProgress={(page, atEnd) => {
           markChapterRead(manga, chapter, rows, page);
           recordRead({manga, chapter, page});
-          if (page >= pages.pages.length - 1) markRead({manga, keys: [readKey(chapter)], read: true}); // reached the end
+          if (atEnd) { markRead({manga, keys: [readKey(chapter)], read: true}); track(); } // reached the end
         }}
       />
     </div>

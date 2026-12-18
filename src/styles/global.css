@@ -187,16 +187,24 @@
         outline: 2px solid var(--ring);
         outline-offset: 2px;
     }
+    /* Scroll bars stay hidden until you scroll: lib/scrollbars.js marks the element being scrolled with
+       data-scrolling for a moment (DESIGN.md → Interaction → Scrolling). Thin, token-coloured while shown. */
     * {
         scrollbar-width: thin;
+        scrollbar-color: transparent transparent;
+    }
+    [data-scrolling] {
         scrollbar-color: var(--input) transparent;
     }
     /* WebKit (macOS/Linux webview) without scrollbar-color: same thin token bar */
     @supports not (scrollbar-color: auto) {
+        * { scrollbar-width: auto; } /* WebKit ignores the ::-webkit-scrollbar rules while scrollbar-width is set */
         ::-webkit-scrollbar { width: 8px; height: 8px; background: transparent; }
-        ::-webkit-scrollbar-thumb { background: var(--input); border: 2px solid transparent; border-radius: 9999px; background-clip: padding-box; }
-        ::-webkit-scrollbar-thumb:hover { background-color: var(--muted-foreground); }
+        ::-webkit-scrollbar-thumb { background: transparent; border: 2px solid transparent; border-radius: 9999px; background-clip: padding-box; }
+        [data-scrolling]::-webkit-scrollbar-thumb { background-color: var(--input); }
+        [data-scrolling]::-webkit-scrollbar-thumb:hover { background-color: var(--muted-foreground); }
         ::-webkit-scrollbar-corner { background: transparent; }
+        [data-scroller]::-webkit-scrollbar-track { margin-top: var(--bar-h, 0px); } /* below the pinned tool row */
     }
 }
 
