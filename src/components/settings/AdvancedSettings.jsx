@@ -89,7 +89,7 @@ const KEEP = ["categories", "default_category", "library_tab_order", "custom_the
 export const megabytes = (n) => `${Math.round(n / 1048576)} MB`;
 
 /** Covers and pages kept on disk (src-tauri/src/image_cache.rs): its size, and a way to empty it. */
-const ImageCacheRow = () => {
+export const ImageCacheRow = () => {
   const [size, setSize] = useState(null);
   useEffect(() => { invoke("image_cache_size").then(setSize).catch(() => {}); }, []);
   return (
@@ -101,7 +101,7 @@ const ImageCacheRow = () => {
 };
 
 /** Series pages, chapter lists and Explore lists kept in cache.redb (lib/queryClient.js): its size, and a way to empty it. */
-const AnswerCacheRow = () => {
+export const AnswerCacheRow = () => {
   const [size, setSize] = useState(null);
   useEffect(() => { invoke("cache_size").then(setSize).catch(() => {}); }, []);
   return (
@@ -136,8 +136,6 @@ const DataRows = () => {
         <Button size="sm" variant="outline" onClick={openFolder}><FolderOpen/>{IS_MAC ? "Show in Finder" : "Show folder"}</Button>
       </SettingRow>
       {error && <p role="alert" className="pt-2 text-meta text-destructive">{error}</p>}
-      <ImageCacheRow/>
-      <AnswerCacheRow/>
       <SettingRow label="Reset settings" description="Puts every preference back to how it started. Your library, shelves, themes you made, repos and per-series reader choices stay.">
         <Button size="sm" variant="outline" className="hover:text-destructive" onClick={() => setAsking(true)}>Reset…</Button>
       </SettingRow>

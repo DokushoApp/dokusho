@@ -1,7 +1,7 @@
 // Run: node --test src/lib/chapters.test.js
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {chapterRows, filterRows, groups, previousKeys, readKey, sortRows} from './chapters.js';
+import {chapterRows, filterRows, groups, pickToDownload, previousKeys, readKey, sortRows} from './chapters.js';
 
 // Newest first, as sources send them. Ch. 2 has two versions.
 const chapters = [
@@ -18,6 +18,7 @@ test('versions of a chapter share one row and one read key', () => {
   assert.equal(rows[1].versions.length, 2);
   assert.equal(rows[1].chapter.id, 'c2a'); // first listed
   assert.equal(chapterRows(chapters, 'Beta')[1].chapter.id, 'c2b'); // preferred group
+  assert.equal(chapterRows(chapters, 'Alpha', c => c.id === 'c2b')[1].chapter.id, 'c2b'); // a downloaded version wins
   assert.equal(readKey(chapters[2]), readKey(chapters[1]));
 });
 
@@ -45,4 +46,13 @@ test('previous chapters are the lower numbers', () => {
   const rows = chapterRows(chapters);
   assert.deepEqual(previousKeys(rows, rows[0]).sort(), ['n:1', 'n:2']);
   assert.deepEqual(previousKeys(rows, rows[3]), []);
+});
+
+test('download picks: oldest first, unread only, downloaded skipped', () => {
+  const rows = chapterRows(chapters);
+  const ids = (list) => list.map(c => c.id);
+  assert.deepEqual(ids(pickToDownload(rows, new Set(['n:1']), 'unread')), ['x', 'c2a', 'c3']);
+  assert.deepEqual(ids(pickToDownload(rows, new Set(), 'all', c => c.id === 'c3')), ['c1', 'x', 'c2a']);
+  const many = chapterRows(Array.from({length: 8}, (_, i) => ({id: `k${8 - i}`, number: 8 - i})));
+  assert.deepEqual(ids(pickToDownload(many, new Set(['n:1', 'n:2']), 'next')), ['k3', 'k4', 'k5', 'k6', 'k7']);
 });

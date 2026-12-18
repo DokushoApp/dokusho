@@ -10,6 +10,7 @@ import RepoSettings from "@/components/settings/RepoSettings";
 import TrackingSettings from "@/components/settings/TrackingSettings";
 import HistorySettings from "@/components/settings/HistorySettings";
 import AdvancedSettings, {ReaderOptions} from "@/components/settings/AdvancedSettings";
+import StorageSettings from "@/components/settings/StorageSettings";
 import AboutSettings from "@/components/settings/AboutSettings";
 import ScreenHeader, {Screen} from "@/components/base/ScreenHeader.jsx";
 import UnderlineTabs from "@/components/base/UnderlineTabs.jsx";
@@ -51,6 +52,7 @@ const TABS = [
   {id: "sources", label: "Sources", Panel: ExtensionSettings},
   {id: "repos", label: "Repos", Panel: RepoSettings},
   {id: "tracking", label: "Tracking", Panel: TrackingSettings},
+  {id: "storage", label: "Storage", Panel: StorageSettings},
   {id: "advanced", label: "Advanced", Panel: AdvancedSettings},
   {id: "about", label: "About", Panel: AboutSettings},
 ];

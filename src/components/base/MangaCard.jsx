@@ -1,8 +1,8 @@
 import React, {useState} from 'react';
 import {useNavigate} from "react-router";
-import {Bookmark, BookOpen, EyeOff, FolderInput, Info, Trash2} from 'lucide-react';
+import {Bookmark, BookOpen, Download, EyeOff, FolderInput, Heart, Info, MoreHorizontal, Trash2} from 'lucide-react';
 import {useAtomValue} from "jotai";
-import {categoriesAtom} from "@/store/settings.js";
+import {categoriesAtom, settingsAtom} from "@/store/settings.js";
 import {mangaListAtom} from "@/store/library.js";
 import {readsAtom, readsOf} from "@/store/reads.js";
 import {
@@ -15,6 +15,18 @@ import {
   ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import useSeriesDownload from "@/hooks/useSeriesDownload.js";
+import {NEXT_COUNT} from "@/lib/chapters.js";
 import {imageUrl} from "@/lib/sources";
 import {isInLibrary, useMangaLibrary} from "@/hooks/useMangaLibrary.js";
 import {exploreAtom, linkOf} from "@/store/explore.js";
@@ -22,13 +34,53 @@ import {isDb} from "@/lib/opendata/index.js";
 
 export const chapterLabel = (c) => c?.number != null ? `Ch. ${c.number}` : (c?.title || 'Chapter');
 
+const CONTEXT = {Item: ContextMenuItem, Separator: ContextMenuSeparator, Sub: ContextMenuSub, SubTrigger: ContextMenuSubTrigger, SubContent: ContextMenuSubContent};
+const DROPDOWN = {Item: DropdownMenuItem, Separator: DropdownMenuSeparator, Sub: DropdownMenuSub, SubTrigger: DropdownMenuSubTrigger, SubContent: DropdownMenuSubContent};
+
+/** A card's options, the same on right-click and in the ⋯ menu (`m`: CONTEXT or DROPDOWN parts). */
+const CardActions = ({m, manga, db, inLibrary, categories, onDetails, onContinue, onDownload, favourites, onFavourite, onShelf, onHide, onRemove}) => (
+  <>
+    <m.Item onSelect={onDetails}><Info/>Details</m.Item>
+    {!db && <>
+      <m.Item onSelect={onContinue}>
+        <BookOpen/>{manga.last_read ? `Continue ${chapterLabel(manga.last_read)}` : 'Start reading'}
+      </m.Item>
+      {onDownload && (
+        <m.Sub>
+          <m.SubTrigger><Download className="mr-2 size-4"/>Download</m.SubTrigger>
+          <m.SubContent className="w-52">
+            <m.Item onSelect={() => onDownload('next')}>Next {NEXT_COUNT} unread</m.Item>
+            <m.Item onSelect={() => onDownload('unread')}>All unread</m.Item>
+            <m.Item onSelect={() => onDownload('all')}>All chapters</m.Item>
+          </m.SubContent>
+        </m.Sub>
+      )}
+      {/* Favourites follow Settings → Library → Favourites tab: no tab, no heart. */}
+      {favourites && inLibrary && (
+        <m.Item onSelect={onFavourite}><Heart className={manga.favourite ? "fill-shu text-shu" : ""}/>{manga.favourite ? 'Remove from favourites' : 'Add to favourites'}</m.Item>
+      )}
+      <m.Separator/>
+      <m.Sub>
+        <m.SubTrigger><FolderInput className="mr-2 size-4"/>{inLibrary ? 'Move to shelf' : 'Add to library'}</m.SubTrigger>
+        <m.SubContent className="w-44">
+          {categories.map(category => <m.Item key={category.id} onSelect={() => onShelf(category.id)}>{category.name}</m.Item>)}
+        </m.SubContent>
+      </m.Sub>
+    </>}
+    {onHide && <><m.Separator/><m.Item onSelect={() => onHide(manga)}><EyeOff/>Not interested</m.Item></>}
+    {inLibrary && <><m.Separator/><m.Item variant="destructive" onSelect={onRemove}><Trash2/>Remove from library</m.Item></>}
+  </>
+);
+
 /** A poster: title (and, in Library, where you are; elsewhere "In library") on the cover. Same card everywhere.
  *  Explore adds `badge` (match %) on the cover, `why` (the reason it was picked) under it, and `onHide`. */
 const MangaCard = ({manga, isLibrary, badge, why, onHide}) => {
   const navigate = useNavigate();
   const categories = useAtomValue(categoriesAtom);
   const mangaList = useAtomValue(mangaListAtom);
-  const {addMangaToLibrary, deleteMangaFromLibrary} = useMangaLibrary();
+  const {addMangaToLibrary, deleteMangaFromLibrary, setFavourite} = useMangaLibrary();
+  const {show_favourites: favourites, default_category: defaultShelf} = useAtomValue(settingsAtom);
+  const downloadSeries = useSeriesDownload();
   const [broken, setBroken] = useState(false);
 
   const inLibrary = isInLibrary(mangaList, manga);
@@ -44,7 +96,17 @@ const MangaCard = ({manga, isLibrary, badge, why, onHide}) => {
     ? navigate('/reader', {state: {manga, chapter: manga.last_read}})
     : openDetails();
 
+  const actions = {
+    manga, db, inLibrary, categories, favourites,
+    onDetails: openDetails, onContinue: continueReading,
+    // Local folders and Explore's database entries have nothing to download.
+    onDownload: !db && manga.source_id !== 'local' ? (which) => downloadSeries(manga, which).catch(err => console.error('download', err)) : null,
+    onFavourite: () => setFavourite(manga, !manga.favourite, defaultShelf),
+    onShelf: (id) => addMangaToLibrary(manga, id), onHide, onRemove: () => deleteMangaFromLibrary(manga),
+  };
+
   return (
+    <div className="group/card relative min-w-0">
     <ContextMenu>
       <ContextMenuTrigger asChild>
         <button type="button" onClick={openDetails} className="group flex min-w-0 flex-col text-left outline-none">
@@ -82,44 +144,21 @@ const MangaCard = ({manga, isLibrary, badge, why, onHide}) => {
           {why && <p className="mt-1.5 truncate text-meta text-muted-foreground" title={why}>{why}</p>}
         </button>
       </ContextMenuTrigger>
-
-      <ContextMenuContent className="w-56">
-        <ContextMenuItem onClick={openDetails}><Info/>Details</ContextMenuItem>
-        {!db && <>
-        <ContextMenuItem onClick={continueReading}>
-          <BookOpen/>{manga.last_read ? `Continue ${chapterLabel(manga.last_read)}` : 'Start reading'}
-        </ContextMenuItem>
-        <ContextMenuSeparator/>
-        <ContextMenuSub>
-          <ContextMenuSubTrigger><FolderInput className="mr-2 size-4"/>{inLibrary ? 'Move to shelf' : 'Add to library'}</ContextMenuSubTrigger>
-          <ContextMenuSubContent className="w-44">
-            {categories.map(category => (
-              <ContextMenuItem
-                key={category.id}
-                onClick={() => addMangaToLibrary(manga, category.id)}
-              >
-                {category.name}
-              </ContextMenuItem>
-            ))}
-          </ContextMenuSubContent>
-        </ContextMenuSub>
-        </>}
-        {onHide && (
-          <>
-            <ContextMenuSeparator/>
-            <ContextMenuItem onClick={() => onHide(manga)}><EyeOff/>Not interested</ContextMenuItem>
-          </>
-        )}
-        {inLibrary && (
-          <>
-            <ContextMenuSeparator/>
-            <ContextMenuItem variant="destructive" onClick={() => deleteMangaFromLibrary(manga)}>
-              <Trash2/>Remove from library
-            </ContextMenuItem>
-          </>
-        )}
-      </ContextMenuContent>
+      <ContextMenuContent className="w-56"><CardActions m={CONTEXT} {...actions}/></ContextMenuContent>
     </ContextMenu>
+    {/* Library: the same options behind ⋯ on the cover, shown on hover or keyboard focus (fixed colours: on artwork). */}
+    {isLibrary && (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button type="button" aria-label={`Options for ${manga.title}`}
+                  className="absolute top-1.5 right-1.5 flex size-8 items-center justify-center rounded-full bg-[rgba(8,6,5,.6)] text-[#F4EEE6] opacity-0 backdrop-blur-sm transition-opacity outline-none group-hover/card:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:opacity-100">
+            <MoreHorizontal className="size-4"/>
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56"><CardActions m={DROPDOWN} {...actions}/></DropdownMenuContent>
+      </DropdownMenu>
+    )}
+    </div>
   );
 };
 

@@ -11,10 +11,10 @@ import {mangaListAtom} from "@/store/library.js";
 import {historyAtom, lastReadOf} from "@/store/history.js";
 import {markReadAtom, preferGroupAtom, readsAtom, readsOf} from "@/store/reads.js";
 import {sameManga} from "@/lib/sameManga.js";
-import {chapterRows, readKey, sortRows} from "@/lib/chapters.js";
+import {chapterRows, pickToDownload, readKey, sortRows} from "@/lib/chapters.js";
 import {categoriesAtom, settingsAtom} from "@/store/settings.js";
 import {extensionsAtom} from "@/store/extensions.js";
-import {cancelDownload, downloadChapters, removeDownloadsAtom, useDownloadState} from "@/store/downloads.js";
+import {cancelDownload, downloadChapters, removeDownloadsAtom, useDownloadState, useIsDownloaded} from "@/store/downloads.js";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from '@/components/ui/dialog';
 import {imageUrl, openExternal} from "@/lib/sources";
 import {Button} from '@/components/ui/button';
@@ -67,8 +67,16 @@ const MangaDetails = () => {
   const lastRead = lastReadOf(history, manga)?.chapter ?? entry?.last_read;
   const read = useMemo(() => marks ? new Set(marks.read) : NO_READS, [marks]);
 
-  const {data: details, loading: detailsLoading} = useFetchMangaDetails(manga);
-  const {chapters, error: chaptersError, loading: chaptersLoading} = useFetchMangaChapters(manga);
+  const {data: details, loading: detailsLoading, refetch: refetchDetails} = useFetchMangaDetails(manga);
+  const {chapters, error: chaptersError, loading: chaptersLoading, checking, checkedAt, check} = useFetchMangaChapters(manga);
+  const checkNow = check ? () => { check(); refetchDetails(); } : null;
+  // ⌘R / Ctrl+R checks the source again (the list otherwise refreshes on its own after an hour).
+  useEffect(() => {
+    if (!checkNow) return;
+    const onKey = (e) => { if (e.key === 'r' && (e.metaKey || e.ctrlKey) && !e.shiftKey) { e.preventDefault(); checkNow(); } };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [checkNow]);
   const readable = useMemo(() => chapters.filter(c => !c.externalUrl), [chapters]);
   const rows = useMemo(() => chapterRows(readable, marks?.group), [readable, marks?.group]);
 
@@ -81,6 +89,12 @@ const MangaDetails = () => {
   }, [marks, entry, rows]);
 
   const downloadState = useDownloadState(manga);
+  const isDownloaded = useIsDownloaded(manga);
+  // The header's Download menu: chapters left to fetch for each choice (lib/chapters.js pickToDownload).
+  const toDownload = useMemo(() => {
+    const dlRows = chapterRows(readable, marks?.group, isDownloaded);
+    return Object.fromEntries(['next', 'unread', 'all'].map(w => [w, pickToDownload(dlRows, read, w, isDownloaded)]));
+  }, [readable, marks?.group, isDownloaded, read]);
   const removeDownloads = useSetAtom(removeDownloadsAtom);
 
   if (!manga) {
@@ -150,6 +164,8 @@ const MangaDetails = () => {
           siteUrl={siteUrl}
           onOpenSite={() => openExternal(siteUrl)}
           onMigrate={manga.source_id !== 'local' ? () => setMigrating(true) : null}
+          downloads={Object.fromEntries(Object.entries(toDownload).map(([w, list]) => [w, list.length]))}
+          onDownload={manga.source_id !== 'local' && readable.length ? (which) => downloadChapters(manga, toDownload[which]) : null}
         />
       </section>
 
@@ -171,7 +187,7 @@ const MangaDetails = () => {
           onMark={(keys, value) => markRead({manga, keys, read: value})}
           onPreferGroup={(group) => preferGroup({manga, group})}
           onOpenUrl={openExternal}
-          downloadState={downloadState}
+          downloadState={downloadState} isDownloaded={isDownloaded} onCheck={checkNow} checking={checking} checkedAt={checkedAt}
           onDownload={manga.source_id === 'local' ? null : onDownload}
         />
       </div>

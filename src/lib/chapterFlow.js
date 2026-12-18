@@ -3,8 +3,8 @@ import {chapterRows, readKey} from './chapters.js';
 
 /** One row per chapter, oldest first (sources list newest first): {chapter, external}. `chapter` is the version
  *  to read; external = no version can be read here (official site only). */
-export function readingOrder(chapters, preferredGroup) {
-  return chapterRows(chapters, preferredGroup).map(row => {
+export function readingOrder(chapters, preferredGroup, downloaded) {
+  return chapterRows(chapters, preferredGroup, downloaded).map(row => {
     const readable = row.versions.filter(v => !v.externalUrl);
     return {chapter: readable.includes(row.chapter) ? row.chapter : readable[0] ?? row.chapter, external: readable.length === 0};
   }).reverse();

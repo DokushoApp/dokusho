@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useRef, useState} from "react";
-import {ArrowDownToLine, ArrowDownWideNarrow, ArrowUpNarrowWide, Check, CheckCheck, ChevronDown, Download, ExternalLink, Search, SquareCheck, SquareMinus} from "lucide-react";
+import {ArrowDownToLine, ArrowDownWideNarrow, ArrowUpNarrowWide, Check, CheckCheck, ChevronDown, Download, ExternalLink, RotateCw, Search, SquareCheck, SquareMinus} from "lucide-react";
 import {Tooltip, TooltipContent, TooltipTrigger} from "@/components/ui/tooltip";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
@@ -38,6 +38,11 @@ export const Pill = ({on, className, ...props}) => (
   <Button variant="ghost" size="sm" className={cn("rounded-full text-muted-foreground", on && "bg-primary font-bold text-primary-foreground hover:bg-primary hover:text-primary-foreground", className)} {...props}/>
 );
 
+const checkedLabel = (ms) => {
+  const min = Math.floor((Date.now() - ms) / 60e3);
+  return min < 1 ? 'checked just now' : min < 60 ? `checked ${min} min ago` : min < 1440 ? `checked ${Math.floor(min / 60)} h ago` : `checked ${Math.floor(min / 1440)} d ago`;
+};
+
 const SORTS = [['number', 'Chapter number', 'Number'], ['date', 'Release date', 'Date'], ['source', 'Source order', 'Source']];
 const dateLabel = (iso) => iso ? new Date(iso).toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'}) : '';
 const versionLabel = (c) => [c.scanlator || 'Unknown group', dateLabel(c.date)].filter(Boolean).join(' · ');
@@ -60,7 +65,7 @@ const DownloadMark = ({state}) => {
   );
 };
 
-const ChapterList = ({chapters, loading, error, sortable, read, lastRead, preferredGroup, onRead, onMark, onPreferGroup, onOpenUrl, downloadState, onDownload}) => {
+const ChapterList = ({chapters, loading, error, sortable, read, lastRead, preferredGroup, onRead, onMark, onPreferGroup, onOpenUrl, downloadState, isDownloaded, onDownload, onCheck, checking, checkedAt}) => {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState({by: 'number', dir: 'desc'});
   const [sortOpen, setSortOpen] = useState(false);
@@ -69,7 +74,7 @@ const ChapterList = ({chapters, loading, error, sortable, read, lastRead, prefer
   const [menuKey, setMenuKey] = useState(null); // row the context menu is for
   const sectionRef = useRef(null);
 
-  const allRows = useMemo(() => chapterRows(chapters, preferredGroup), [chapters, preferredGroup]);
+  const allRows = useMemo(() => chapterRows(chapters, preferredGroup, isDownloaded), [chapters, preferredGroup, isDownloaded]);
   const groups = useMemo(() => groupsOf(chapters), [chapters]);
   const numbered = allRows.some(r => r.chapter.number != null);
   const by = !sortable ? 'source' : sort.by === 'number' && !numbered ? 'source' : sort.by;
@@ -142,8 +147,16 @@ const ChapterList = ({chapters, loading, error, sortable, read, lastRead, prefer
       <div className="flex flex-col gap-0.5 pb-2">
         <h2 className="text-xl font-bold">Chapters</h2>
         {allRows.length > 0 && (
-          <p className="text-meta tabular-nums text-muted-foreground">
+          <p className="flex items-center gap-1 text-meta tabular-nums text-muted-foreground">
             {allRows.length} {allRows.length === 1 ? 'chapter' : 'chapters'}{readCount ? ` · ${readCount} read` : ''}
+            {onCheck && checkedAt > 0 && ` · ${checking ? 'checking…' : checkedLabel(checkedAt)}`}
+            {/* Board D "check for new chapters": the list shows from the cache and checks by itself after an hour; this checks now (⌘R). */}
+            {onCheck && (
+              <Button variant="ghost" size="icon" className="size-7 rounded-full text-dim" disabled={checking} onClick={onCheck}
+                      aria-label="Check for new chapters" title="Check for new chapters (⌘R)">
+                <RotateCw className={cn("size-3.5", checking && "animate-spin")}/>
+              </Button>
+            )}
           </p>
         )}
       </div>

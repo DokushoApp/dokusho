@@ -10,9 +10,9 @@ const groupOf = (c) => c.scanlator || '';
 
 /**
  * One row per chapter: chapters sharing a number are versions of one row. `chapter` is the version shown and
- * read: the preferred group's when it has one, else the first the source listed. Rows keep the source's order.
+ * read: a downloaded one (`downloaded(chapter)`), else the preferred group's, else the first the source listed. Rows keep the source's order.
  */
-export function chapterRows(chapters, preferredGroup) {
+export function chapterRows(chapters, preferredGroup, downloaded) {
   const rows = new Map();
   chapters.forEach((c, order) => {
     const key = readKey(c);
@@ -21,9 +21,23 @@ export function chapterRows(chapters, preferredGroup) {
     else rows.set(key, {key, order, chapter: c, versions: [c]});
   });
   for (const row of rows.values()) {
-    row.chapter = (preferredGroup && row.versions.find(v => groupOf(v) === preferredGroup)) || row.versions[0];
+    // A downloaded version first: the shown version used to follow list order, so a refreshed list could hide the
+    // download and the row offered (and fetched) another group's copy.
+    row.chapter = (downloaded && row.versions.find(downloaded))
+      || (preferredGroup && row.versions.find(v => groupOf(v) === preferredGroup)) || row.versions[0];
   }
   return [...rows.values()];
+}
+
+export const NEXT_COUNT = 5;
+
+/**
+ * Chapters to download from `rows` (chapterRows, source order: newest first), oldest first, skipping official-site
+ * and already downloaded ones. which: "next" (the next NEXT_COUNT unread) | "unread" | "all".
+ */
+export function pickToDownload(rows, read, which, downloaded = () => false) {
+  const left = rows.filter(r => !r.chapter.externalUrl && !downloaded(r.chapter) && (which === 'all' || !read.has(r.key))).reverse();
+  return (which === 'next' ? left.slice(0, NEXT_COUNT) : left).map(r => r.chapter);
 }
 
 /** Every scan group named in `chapters`, most chapters first. */

@@ -1,6 +1,9 @@
 import React from "react";
 import {NavLink, useLocation} from "react-router";
-import {BookOpen, Compass, History, Settings} from "lucide-react";
+import {ArrowDownToLine, BookOpen, Compass, History, Settings} from "lucide-react";
+import {useAtomValue} from "jotai";
+import {downloadsAtom} from "@/store/downloads.js";
+import {chapterLabel} from "@/components/base/MangaCard.jsx";
 import {Tooltip, TooltipContent, TooltipTrigger} from "@/components/ui/tooltip";
 import {useSidebar} from "@/components/ui/sidebar.jsx";
 import {cn} from "@/lib/utils";
@@ -14,6 +17,7 @@ const NAV = [
   {title: "Library", url: "/", icon: BookOpen, end: true},
   {title: "Explore", url: "/browse", icon: Compass},
   {title: "History", url: "/history", icon: History},
+  {title: "Downloads", url: "/downloads", icon: ArrowDownToLine},
 ];
 
 /** Dokusho's mark: the app icon tile (cream ど on orange). */
@@ -44,6 +48,29 @@ function Item({to, end, icon: Icon, title, expanded}) {
   );
 }
 
+/** While chapters download (expanded sidebar only): the queue's size and the running chapter's progress; opens Downloads. */
+function DownloadProgress() {
+  const {active, paused} = useAtomValue(downloadsAtom);
+  if (!active.size) return null;
+  const items = [...active.values()];
+  const running = items.find(i => i.status === "running");
+  const failed = items.filter(i => i.status === "failed").length;
+  const pct = running?.total ? Math.round(running.done / running.total * 100) : 0;
+  const line = paused ? "Paused" : running ? `${running.manga?.title ?? ""} · ${chapterLabel(running.chapter)}`
+    : items.some(i => i.status === "waiting") ? "Waiting: limit reached" : failed ? `${failed} failed` : "Waiting";
+  return (
+    <NavLink to="/downloads" className="flex flex-col gap-0.5 rounded-[9px] bg-muted px-3 py-2.5 whitespace-nowrap outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
+      <span className="flex text-[13px]"><b className="flex-1">{failed === items.length ? "Downloads" : `Downloading ${items.length - failed}`}</b>{running && <span className="tabular-nums text-muted-foreground">{pct}%</span>}</span>
+      <span className="truncate text-xs text-muted-foreground">{line}</span>
+      {running && (
+        <span aria-hidden className="mt-1 h-1 overflow-hidden rounded-full bg-background">
+          <span className="block h-full bg-primary-foreground transition-transform duration-300" style={{transform: `translateX(${pct - 100}%)`}}/>
+        </span>
+      )}
+    </NavLink>
+  );
+}
+
 /** The sidebar: the frame material (same as the top strip), 216px or the 88px rail, width animates 240ms. */
 export function AppSidebar() {
   const {state} = useSidebar();
@@ -59,7 +86,8 @@ export function AppSidebar() {
       <div className="flex flex-col gap-1">
         {NAV.map(item => <Item key={item.url} to={item.url} end={item.end} icon={item.icon} title={item.title} expanded={expanded}/>)}
       </div>
-      <div className="mt-auto">
+      <div className="mt-auto flex flex-col gap-1.5">
+        {expanded && <DownloadProgress/>}
         <Item to="/settings" icon={Settings} title="Settings" expanded={expanded}/>
       </div>
     </nav>

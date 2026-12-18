@@ -1,5 +1,8 @@
 import {atom} from "jotai";
 import {readJson, writeJson} from "@/lib/jsonFile.js";
+import {readKey} from "@/lib/chapters.js";
+import {settingsAtom} from "@/store/settings.js";
+import {downloadsAtom, removeDownloadsAtom} from "@/store/downloads.js";
 
 // Which chapters are read, per series, for any series (library or not), plus the preferred scan group.
 // reads.json: {"<source_id>:<id>": {read: [readKey...], group?: string}}. Read keys come from lib/chapters.js.
@@ -19,12 +22,22 @@ const update = (get, set, manga, change) => {
   return writeJson("reads.json", next);
 };
 
-/** Mark `keys` read (read = true) or unread for `manga`. */
-export const markReadAtom = atom(null, (get, set, {manga, keys, read}) => update(get, set, manga, (entry) => {
-  const marks = new Set(entry.read);
-  for (const k of keys) read ? marks.add(k) : marks.delete(k);
-  return {...entry, read: [...marks]};
-}));
+/** Mark `keys` read (read = true) or unread for `manga`. With "Delete chapters after reading" on (Settings → Storage),
+ *  their downloads go too. */
+export const markReadAtom = atom(null, (get, set, {manga, keys, read}) => {
+  if (read && get(settingsAtom).download_delete_read) {
+    const wanted = new Set(keys);
+    const chapters = [...get(downloadsAtom).done.values()]
+      .filter(d => d.manga?.source_id === manga.source_id && String(d.manga?.id) === String(manga.id) && wanted.has(readKey(d.chapter)))
+      .map(d => d.chapter);
+    if (chapters.length) set(removeDownloadsAtom, {manga, chapters}).catch(err => console.error('downloads', err));
+  }
+  return update(get, set, manga, (entry) => {
+    const marks = new Set(entry.read);
+    for (const k of keys) read ? marks.add(k) : marks.delete(k);
+    return {...entry, read: [...marks]};
+  });
+});
 
 /** Prefer a scan group's version of each chapter for `manga` ('' = the source's first). */
 export const preferGroupAtom = atom(null, (get, set, {manga, group}) => update(get, set, manga, (entry) => ({...entry, group: group || undefined})));

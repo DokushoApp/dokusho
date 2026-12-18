@@ -19,13 +19,14 @@ import {loadExtensionsAtom} from "@/store/extensions.js";
 import {BUILT_IN, resolveTheme, themeTokens} from "@/lib/themes.js";
 import {IS_MAC} from "@/lib/utils";
 import {getCurrentWindow} from "@tauri-apps/api/window";
+import {invoke} from "@tauri-apps/api/core";
 
 const themeAtom = focusAtom(settingsAtom, optic => optic.prop("theme"));
 const sidebarCollapsedAtom = focusAtom(settingsAtom, optic => optic.prop("sidebar_collapsed"));
 
 const Base = () => {
   const theme = useAtomValue(themeAtom);
-  const {theme_id: themeId, custom_themes: custom = [], frosted_glass: frosted} = useAtomValue(settingsAtom);
+  const {theme_id: themeId, custom_themes: custom = [], frosted_glass: frosted, download_limit_gb: limitGb} = useAtomValue(settingsAtom);
   // Only macOS draws the blur behind the window (vibrancy); elsewhere a see-through window would show the raw desktop.
   const glass = frosted && IS_MAC;
   const [collapsed, setCollapsed] = useAtom(sidebarCollapsedAtom);
@@ -57,6 +58,9 @@ const Base = () => {
     initializeDownloads().catch(() => {});
   }, []);
   useEffect(() => logEvent("screen", {value: pathname}), [pathname]);
+  useEffect(() => {
+    if (settingsReady) invoke("download_set_limit", {bytes: Math.round((limitGb || 0) * 1024 ** 3)}).catch(() => {});
+  }, [settingsReady, limitGb]);
 
   // ⌘[ / Ctrl+[ goes back, like every Mac app
   useEffect(() => {

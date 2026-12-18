@@ -7,7 +7,7 @@
 use std::collections::VecDeque;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -43,6 +43,10 @@ struct State {
     queue: Mutex<VecDeque<Job>>,
     running: AtomicBool,
     cancel: AtomicBool,
+    /// Pause all: the chapter downloading stops after its current pages (its pages are kept) and the queue waits.
+    paused: AtomicBool,
+    /// Bytes downloads may take (0 = no limit). Past it, new chapters wait; nothing is deleted.
+    limit: AtomicU64,
 }
 
 static STATE: OnceLock<State> = OnceLock::new();
@@ -77,7 +81,7 @@ pub fn init(app: &AppHandle) -> Result<(), String> {
     let saved: VecDeque<Job> = fs::read_to_string(root.join("queue.json")).ok()
         .and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
     let resume = !saved.is_empty();
-    let _ = STATE.set(State { app: app.clone(), root, queue: Mutex::new(saved), running: AtomicBool::new(false), cancel: AtomicBool::new(false) });
+    let _ = STATE.set(State { app: app.clone(), root, queue: Mutex::new(saved), running: AtomicBool::new(false), cancel: AtomicBool::new(false), paused: AtomicBool::new(false), limit: AtomicU64::new(0) });
     if resume {
         start();
     }
@@ -93,10 +97,28 @@ fn save_queue(s: &State, queue: &VecDeque<Job>) {
 }
 
 fn emit(s: &State, job: &Job, status: &str, done: usize, total: usize, error: Option<String>) {
-    let _ = s.app.emit("download", json!({
-        "source_id": job.manga["source_id"], "manga_id": job.manga["id"], "chapter_id": job.chapter["id"],
-        "status": status, "done": done, "total": total, "error": error,
-    }));
+    emit_with(s, job, json!({"status": status, "done": done, "total": total, "error": error}));
+}
+
+fn emit_with(s: &State, job: &Job, mut e: Value) {
+    e["source_id"] = job.manga["source_id"].clone();
+    e["manga_id"] = job.manga["id"].clone();
+    e["chapter_id"] = job.chapter["id"].clone();
+    e["manga"] = job.manga.clone(); // titles and covers, so the queue can be listed without asking again
+    e["chapter"] = job.chapter.clone();
+    let _ = s.app.emit("download", e);
+}
+
+/// Bytes under `dir`, every level.
+fn size_of(dir: &Path) -> u64 {
+    fs::read_dir(dir).into_iter().flatten().flatten()
+        .filter_map(|e| e.metadata().ok().map(|m| if m.is_dir() { size_of(&e.path()) } else { m.len() }))
+        .sum()
+}
+
+fn full(s: &State) -> bool {
+    let limit = s.limit.load(Ordering::SeqCst);
+    limit > 0 && size_of(&s.root) >= limit
 }
 
 /// Start the worker unless it's running.
@@ -106,11 +128,26 @@ fn start() {
         return;
     }
     tauri::async_runtime::spawn(async move {
+        let mut stopped = false; // paused or out of room: wait for download_pause / download_set_limit to start again
         loop {
             let job = s.queue.lock().unwrap_or_else(|e| e.into_inner()).front().cloned();
             let Some(job) = job else { break };
+            if s.paused.load(Ordering::SeqCst) {
+                stopped = true;
+                break;
+            }
+            if full(s) {
+                emit(s, &job, "waiting", 0, 0, Some("The download limit is reached".into()));
+                stopped = true;
+                break;
+            }
             s.cancel.store(false, Ordering::SeqCst);
             let result = download(s, &job).await;
+            if matches!(&result, Err(e) if e == "paused") {
+                emit(s, &job, "queued", 0, 0, None);
+                stopped = true;
+                break;
+            }
             let mut queue = s.queue.lock().unwrap_or_else(|e| e.into_inner());
             // The front may already be gone (cancelled); only drop it if it's still this job.
             if queue.front().and_then(Job::ids) == job.ids() {
@@ -119,14 +156,17 @@ fn start() {
             save_queue(s, &queue);
             drop(queue);
             match result {
-                Ok(total) => emit(s, &job, "done", total, total, None),
+                Ok(total) => {
+                    let bytes = job.ids().map(|(a, b, c)| size_of(&chapter_dir(&s.root, &a, &b, &c))).unwrap_or(0);
+                    emit_with(s, &job, json!({"status": "done", "done": total, "total": total, "bytes": bytes}));
+                }
                 Err(e) if e == "cancelled" => emit(s, &job, "cancelled", 0, 0, None),
                 Err(e) => emit(s, &job, "failed", 0, 0, Some(e)),
             }
         }
         s.running.store(false, Ordering::SeqCst);
         // A job queued between the last check and the flag going down would otherwise wait for the next add.
-        if !s.queue.lock().unwrap_or_else(|e| e.into_inner()).is_empty() {
+        if !stopped && !s.queue.lock().unwrap_or_else(|e| e.into_inner()).is_empty() {
             start();
         }
     });
@@ -191,6 +231,9 @@ async fn download(s: &State, job: &Job) -> Result<usize, String> {
     let mut pages = futures_util::stream::iter(fetches).buffer_unordered(PAGES_AT_ONCE);
     let mut done = 0;
     while let Some(result) = pages.next().await {
+        if s.paused.load(Ordering::SeqCst) {
+            return Err("paused".into()); // pages written so far stay in .part for the next run
+        }
         if s.cancel.load(Ordering::SeqCst) {
             drop(pages);
             let _ = fs::remove_dir_all(&part);
@@ -265,6 +308,50 @@ pub async fn download_remove(source_id: String, manga_id: String, chapter_id: St
     Ok(())
 }
 
+/// Pause or resume the whole queue.
+#[tauri::command]
+pub async fn download_pause(paused: bool) -> Result<(), String> {
+    state()?.paused.store(paused, Ordering::SeqCst);
+    if !paused {
+        start();
+    }
+    Ok(())
+}
+
+/// Set the download limit in bytes (0 = none); a waiting queue starts again if it now fits.
+#[tauri::command]
+pub async fn download_set_limit(bytes: u64) -> Result<(), String> {
+    state()?.limit.store(bytes, Ordering::SeqCst);
+    start();
+    Ok(())
+}
+
+/// Delete every downloaded chapter (the queue and a chapter in progress stay). Returns the bytes freed.
+#[tauri::command]
+pub async fn download_remove_all() -> Result<u64, String> {
+    let root = state()?.root.clone();
+    tauri::async_runtime::spawn_blocking(move || remove_done(&root)).await.map_err(|e| e.to_string())
+}
+
+fn remove_done(root: &Path) -> u64 {
+    let mut freed = 0;
+    for source in fs::read_dir(root).into_iter().flatten().flatten().filter(|e| e.path().is_dir()) {
+        for manga in fs::read_dir(source.path()).into_iter().flatten().flatten() {
+            for chapter in fs::read_dir(manga.path()).into_iter().flatten().flatten() {
+                if chapter.path().join("done.json").exists() {
+                    let size = size_of(&chapter.path());
+                    if fs::remove_dir_all(chapter.path()).is_ok() {
+                        freed += size;
+                    }
+                }
+            }
+            let _ = fs::remove_dir(manga.path()); // only when empty
+        }
+        let _ = fs::remove_dir(source.path());
+    }
+    freed
+}
+
 /// Every downloaded chapter: {source_id, manga_id, chapter_id, pages (count), bytes, manga, chapter, at}; and the queue.
 #[tauri::command]
 pub async fn downloads_list() -> Result<Value, String> {
@@ -290,7 +377,7 @@ pub async fn downloads_list() -> Result<Value, String> {
         out
     }).await.map_err(|e| e.to_string())?;
     let queue: Vec<Job> = s.queue.lock().unwrap_or_else(|e| e.into_inner()).iter().cloned().collect();
-    Ok(json!({"done": done, "queue": queue}))
+    Ok(json!({"done": done, "queue": queue, "paused": s.paused.load(Ordering::SeqCst)}))
 }
 
 /// A downloaded chapter's page files (absolute paths, in order), or null when it isn't downloaded.
@@ -321,6 +408,23 @@ mod tests {
         let long = folder(&"https://example.com/manga/".repeat(10));
         assert!(long.len() <= 80 && !long.contains('/'));
         assert_ne!(folder(&"x".repeat(200)), folder(&format!("{}y", "x".repeat(199))));
+    }
+
+    #[test]
+    fn remove_done_keeps_parts_and_queue() {
+        let root = std::env::temp_dir().join(format!("dokusho-dl-{}", nanoid::nanoid!()));
+        let done = chapter_dir(&root, "src", "m1", "c1");
+        let part = chapter_dir(&root, "src", "m1", "c2").with_extension("part");
+        fs::create_dir_all(&done).unwrap();
+        fs::create_dir_all(&part).unwrap();
+        fs::write(done.join("done.json"), "{}").unwrap();
+        fs::write(done.join("001.jpg"), [0u8; 100]).unwrap();
+        fs::write(part.join("001.jpg"), [0u8; 50]).unwrap();
+        fs::write(root.join("queue.json"), "[]").unwrap();
+        assert_eq!(size_of(&root), 2 + 100 + 50 + 2);
+        assert_eq!(remove_done(&root), 102);
+        assert!(!done.exists() && part.join("001.jpg").exists() && root.join("queue.json").exists());
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

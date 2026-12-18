@@ -64,6 +64,9 @@ pub fn run() {
             downloads::download_add,
             downloads::download_cancel,
             downloads::download_remove,
+            downloads::download_pause,
+            downloads::download_set_limit,
+            downloads::download_remove_all,
             downloads::downloads_list,
             downloads::download_pages,
 
