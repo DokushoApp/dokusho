@@ -53,6 +53,9 @@ export const defaultSettings = {
   history_show_time: true, // "42 min read", breaks not counted
   history_show_when: true, // the time it ended
   history_show_stopped: true, // "Stopped at ch 25, p 12"
+  // Downloads may take this many GB; past it new chapters wait (0 = no limit). Sent to downloads.rs by Base.
+  download_limit_gb: 0,
+  download_delete_read: false, // a downloaded chapter is deleted when it's marked read
 };
 
 

@@ -11,6 +11,7 @@ import Settings from "@/screens/Settings.jsx";
 import Reader from "@/screens/Reader.jsx";
 import Manga from "@/screens/MangaDetails.jsx"; // Import the new Manga screen
 import SeriesInfo from "@/screens/SeriesInfo.jsx";
+import Downloads from "@/screens/Downloads.jsx";
 import Base from "@/components/base/Base.jsx";
 import {IS_MAC} from "@/lib/utils";
 
@@ -41,6 +42,7 @@ export function App() {
             <Route path={"/"} element={<Library/>}/>
             <Route path={"/browse"} element={<Browse/>}/>
             <Route path={"/history"} element={<History/>}/>
+            <Route path={"/downloads"} element={<Downloads/>}/>
             <Route path={"/settings"} element={<Settings/>}/>
             <Route path={"/manga"} element={<Manga/>}/>
             <Route path={"/info"} element={<SeriesInfo/>}/>
