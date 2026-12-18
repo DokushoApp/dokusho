@@ -1,7 +1,7 @@
 import React from 'react';
 import {X} from 'lucide-react';
 import {Button} from '@/components/ui/button.jsx';
-import ReaderSettings from '@/components/settings/ReaderSettings.jsx';
+import ReaderSettings, {BetweenChapters} from '@/components/settings/ReaderSettings.jsx';
 
 const Key = ({children}) => <kbd className="rounded-sm border px-1.5 py-0.5 font-sans text-meta whitespace-nowrap">{children}</kbd>;
 
@@ -9,6 +9,7 @@ const shortcuts = (rtl) => [
   [rtl ? '← / →' : '→ / ←', 'Next / previous page'],
   ['Space / ⇧ Space', 'Next / previous page'],
   ['↑ / ↓', 'Scroll'],
+  ['⇧ ↓ / ⇧ ↑', 'Next / previous chapter'],
   ['+ / − / 0', 'Zoom in / out / reset'],
   ['F', 'Fit width / height'],
   ['D', 'One / two pages'],
@@ -52,6 +53,7 @@ const ReaderPanel = ({kind, rtl, prefs, series, onKind, onClose}) => (
           <Button onClick={prefs.reset} size="sm" variant="link" className="h-auto px-0 py-1">Reset this series</Button>
         )}
         <ReaderSettings prefs={prefs}/>
+        <BetweenChapters prefs={prefs} mode={prefs.mode}/>
         <Button onClick={() => onKind('help')} size="sm" variant="ghost" className="mt-3 -ml-2.5">Shortcuts <Key>?</Key></Button>
       </>
     )}

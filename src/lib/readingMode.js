@@ -1,6 +1,10 @@
 // Guesses a series' reading mode when the reader hasn't picked one. Pure: no imports, so `node --test` runs it.
 
+// The modes detection may pick; "vertical" (manga pages as a strip) is only ever chosen by the reader.
 export const MODES = ['right-to-left', 'left-to-right', 'webtoon'];
+
+/** Webtoon and vertical scroll as one strip; the others turn pages. */
+export const isStrip = (mode) => mode === 'webtoon' || mode === 'vertical';
 
 const WEBTOON_TAGS = ['long strip', 'webtoon', 'manhwa', 'manhua'];
 const RTL_TAGS = ['manga'];

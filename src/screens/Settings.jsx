@@ -4,7 +4,7 @@ import {useLocation} from "react-router";
 import AppearanceSettings from "@/components/settings/AppearanceSettings";
 import LibrarySettings, {DefaultShelf} from "@/components/settings/LibrarySettings";
 import ShelfList from "@/components/settings/ShelfList";
-import ReaderSettings from "@/components/settings/ReaderSettings";
+import ReaderSettings, {BetweenChapters} from "@/components/settings/ReaderSettings";
 import ExtensionSettings, {SourceContent} from "@/components/settings/ExtensionSettings";
 import RepoSettings from "@/components/settings/RepoSettings";
 import TrackingSettings from "@/components/settings/TrackingSettings";
@@ -22,6 +22,9 @@ const ReaderTab = () => (
   <SettingsSection>
     <SettingsGroup title="New series start with" description="Every series starts with these. Changes made in the reader apply to that series only, and webtoons switch to vertical scrolling by themselves.">
       <ReaderSettings/>
+    </SettingsGroup>
+    <SettingsGroup title="Between chapters" description="Chapters run on into each other. Changes made in the reader apply to that series only.">
+      <BetweenChapters/>
     </SettingsGroup>
     <ReaderOptions/>
   </SettingsSection>

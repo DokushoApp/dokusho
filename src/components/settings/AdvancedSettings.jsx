@@ -54,7 +54,7 @@ export const ReaderOptions = () => {
         <SettingRow label="Page background" description="Around the pages, when they don't fill the window." htmlFor="background">
           {choice("background", "reader_background", [["theme", "Match theme"], ["black", "Black"], ["white", "White"]])}
         </SettingRow>
-        <SettingRow label="Space around pages" description="A margin between the pages and the window's edges. Not used in webtoon.">
+        <SettingRow label="Space around pages" description="A margin between the pages and the window's edges, in the paged modes.">
           <div className={`flex ${CONTROL} items-center gap-3`}>
             <Slider min={0} max={48} step={8} value={[get("reader_padding")]}
                     onValueChange={([v]) => set("reader_padding")(v)} aria-label="Space around pages"/>
@@ -71,7 +71,7 @@ export const ReaderOptions = () => {
       </SettingsGroup>
 
       <SettingsGroup title="Webtoon">
-        <SettingRow label="Strip width" description="How wide a vertical strip is drawn, before zoom." htmlFor="webtoonWidth">
+        <SettingRow label="Strip width" description="How wide a webtoon strip is drawn, before zoom. Vertical sizes each page to the window's height." htmlFor="webtoonWidth">
           {choice("webtoonWidth", "webtoon_width", [["600", "Narrow"], ["720", "Medium"], ["960", "Wide"], ["full", "Full window"]])}
         </SettingRow>
         <SettingRow label="Space between pages" htmlFor="webtoonGap" description="A small gap where one image ends and the next begins.">

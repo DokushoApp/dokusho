@@ -3,10 +3,11 @@ import {ChevronLeft, Settings2} from 'lucide-react';
 import {Button} from '@/components/ui/button.jsx';
 import {cn, IS_MAC} from '@/lib/utils';
 
-/** Top bar (recedes when not `visible`; keyboard focus brings it back). */
-const ReaderChrome = ({visible, series, chapter, pageLabel, settingsOpen, onBack, onSettings, onPointerEnter, onPointerLeave}) => (
+/** Top bar (recedes when not `visible`; keyboard focus brings it back). `data-reader-chrome`: the reader keeps it
+ *  up while the pointer is on it. */
+const ReaderChrome = ({visible, series, chapter, pageLabel, settingsOpen, onBack, onSettings}) => (
   <>
-    <div data-tauri-drag-region onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave}
+    <div data-tauri-drag-region data-reader-chrome
          className={cn(
            "absolute inset-x-0 top-0 z-20 flex items-center gap-2 bg-gradient-to-b from-background via-background/85 to-transparent px-3 pt-3 pb-6 transition-opacity duration-200 focus-within:pointer-events-auto focus-within:opacity-100",
            visible ? "opacity-100" : "pointer-events-none opacity-0",

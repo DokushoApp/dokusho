@@ -18,7 +18,9 @@ export default function useReaderKeys(rtl, actions) {
       // A focused control keeps the keys it uses itself.
       if (e.target.closest?.('input, textarea, [role=slider]')) return;
       if (e.target.closest?.('button, a') && [' ', 'Enter', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
-      const name = e.key === 'ArrowRight' ? (rtl ? 'prev' : 'next')
+      const name = e.shiftKey && e.key === 'ArrowDown' ? 'nextChapter'
+        : e.shiftKey && e.key === 'ArrowUp' ? 'prevChapter'
+        : e.key === 'ArrowRight' ? (rtl ? 'prev' : 'next')
         : e.key === 'ArrowLeft' ? (rtl ? 'next' : 'prev')
         : e.key === ' ' && e.shiftKey ? 'prev'
         : KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
