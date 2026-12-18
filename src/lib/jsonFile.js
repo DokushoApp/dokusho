@@ -1,34 +1,21 @@
-// JSON files in the app data folder (settings, library, history), read and written so a crash can't lose them.
-import {BaseDirectory} from "@tauri-apps/api/path";
-import {exists, readTextFile, rename, writeTextFile} from "@tauri-apps/plugin-fs";
+// Saved documents (settings, library, history, reads) in dokusho.db (src-tauri/src/db.rs).
+// The first read imports the old JSON file of the same name; the file stays as a backup.
+import {invoke} from "@tauri-apps/api/core";
 
-const FILE = {baseDir: BaseDirectory.AppData};
-const MOVE = {oldPathBaseDir: BaseDirectory.AppData, newPathBaseDir: BaseDirectory.AppData};
-
-/** The parsed file, or `fallback` when it's missing. A file that won't parse is moved to `<name>.bak`, so the next save can't destroy it. */
+/** The parsed document, or `fallback` when there's none. A damaged old file is moved to `<name>.bak` by the import. */
 export async function readJson(name, fallback) {
-  if (!(await exists(name, FILE))) return fallback;
-  const text = await readTextFile(name, FILE);
-  try {
-    return JSON.parse(text);
-  } catch (err) {
-    console.error(`${name} is damaged; it was kept as ${name}.bak`, err);
-    await rename(name, `${name}.bak`, MOVE);
-    return fallback;
-  }
+  const text = await invoke("store_read", {name});
+  return text == null ? fallback : JSON.parse(text);
 }
 
-const queues = new Map(); // one write at a time per file: two writes sharing a temp file would clash
+const queues = new Map(); // one write at a time per document, so saves land in order
 
-/** Write to `<name>.tmp`, then rename over `name`: a crash mid-write leaves the old file whole. */
+/** Save the whole document in one transaction. */
 export function writeJson(name, data) {
-  const text = JSON.stringify(data);
+  const json = JSON.stringify(data);
   const write = (queues.get(name) ?? Promise.resolve())
     .catch(() => {})
-    .then(async () => {
-      await writeTextFile(`${name}.tmp`, text, FILE);
-      await rename(`${name}.tmp`, name, MOVE);
-    });
+    .then(() => invoke("store_write", {name, json}));
   queues.set(name, write);
   return write;
 }

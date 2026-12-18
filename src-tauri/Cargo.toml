@@ -35,7 +35,8 @@ wasmer = "6.1"
 wasmer-middlewares = "6.1"
 postcard = { version = "1.1", features = ["alloc"] }
 futures-util = "0.3"
-reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
+# gzip/brotli/deflate + HTTP/2: APIs and sites answer compressed and over one connection.
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls", "gzip", "brotli", "deflate", "http2"] }
 image = "0.25"
 anyhow = "1"
 boa_engine = "0.21"
@@ -45,6 +46,10 @@ euclid = "0.22.11"
 font-kit = "0.14.3"
 raqote = "0.8.5"
 url = "2.5"
+rusqlite = { version = "0.44", features = ["bundled"] }
+# Open manga databases + tracker logins (src/open_data.rs): pacing, and tokens in the system keychain.
+tokio = { version = "1", features = ["time", "rt"] }
+keyring = { version = "3.6", features = ["apple-native", "windows-native", "linux-native"] }
 
 # macOS: centre the window buttons on the app's 52px top strip (src/window_buttons.rs). Same versions Tauri already uses.
 [target.'cfg(target_os = "macos")'.dependencies]
