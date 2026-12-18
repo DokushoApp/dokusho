@@ -48,6 +48,11 @@ export const defaultSettings = {
   reader_chrome_delay: 2000, // ms the reader's bars stay after the pointer stops
   webtoon_width: "720", // "600" | "720" | "960" | "full"
   webtoon_gap: false,
+  // What each History row shows (Settings → History)
+  history_show_chapters: true, // "Ch 18 → 25 · 8 chapters"
+  history_show_time: true, // "42 min read", breaks not counted
+  history_show_when: true, // the time it ended
+  history_show_stopped: true, // "Stopped at ch 25, p 12"
 };
 
 

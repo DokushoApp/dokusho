@@ -8,6 +8,7 @@ import ReaderSettings, {BetweenChapters} from "@/components/settings/ReaderSetti
 import ExtensionSettings, {SourceContent} from "@/components/settings/ExtensionSettings";
 import RepoSettings from "@/components/settings/RepoSettings";
 import TrackingSettings from "@/components/settings/TrackingSettings";
+import HistorySettings from "@/components/settings/HistorySettings";
 import AdvancedSettings, {ReaderOptions} from "@/components/settings/AdvancedSettings";
 import AboutSettings from "@/components/settings/AboutSettings";
 import ScreenHeader, {Screen} from "@/components/base/ScreenHeader.jsx";
@@ -46,6 +47,7 @@ const TABS = [
   {id: "library", label: "Library", Panel: LibrarySettings},
   {id: "shelves", label: "Shelves", Panel: ShelvesTab},
   {id: "reader", label: "Reader", Panel: ReaderTab},
+  {id: "history", label: "History", Panel: HistorySettings},
   {id: "sources", label: "Sources", Panel: ExtensionSettings},
   {id: "repos", label: "Repos", Panel: RepoSettings},
   {id: "tracking", label: "Tracking", Panel: TrackingSettings},
@@ -56,7 +58,7 @@ const TABS = [
 /** Every tab's matching rows, live, under the tab's name. A tab whose name matches shows whole (Sources: its
  *  options and a way in, not its list). Tabs and groups with no match hide (SettingRow.jsx). */
 const SearchResults = ({query, go}) => (
-  <div className="flex max-w-4xl flex-col gap-10 [&:not(:has([data-setting]))_[data-empty]]:block">
+  <div className="mx-auto flex w-full max-w-[clamp(56rem,80cqw,72rem)] flex-col gap-10 [&:not(:has([data-setting]))_[data-empty]]:block">
     {TABS.map(({id, label, Panel}) => (
       <section key={id} className="flex flex-col [&:not(:has([data-setting]))]:hidden">
         <h2 className="text-xs font-bold tracking-[0.14em] text-dim uppercase">{label}</h2>
@@ -111,7 +113,7 @@ const SettingsScreen = () => {
       {/* Redo A "Tabs that adapt" (DESIGN.md → Settings screen). The search button swaps the row for a full-width
           field with Cancel. Nothing overlaps or hides. */}
       <ScreenHeader title="Settings" barClassName="pt-3">
-        <div ref={rowRef} className="relative flex w-full max-w-4xl items-end gap-4">
+        <div ref={rowRef} className="relative mx-auto flex w-full max-w-[clamp(56rem,80cqw,72rem)] items-end gap-4">
           <div ref={labelsRef} aria-hidden className="invisible absolute top-0 left-0 flex w-max gap-5 text-sm font-bold whitespace-nowrap">
             {TABS.map(t => <span key={t.id}>{t.label}</span>)}
           </div>
@@ -153,7 +155,7 @@ const SettingsScreen = () => {
           )}
         </div>
       </ScreenHeader>
-      {q ? <SearchResults query={q} go={go}/> : <Panel go={go}/>}
+      {q ? <SearchResults query={q} go={go}/> : <div className="mx-auto w-full max-w-[clamp(56rem,80cqw,72rem)]"><Panel go={go}/></div>}
     </Screen>
   );
 };

@@ -16,6 +16,7 @@ import {readKey} from '@/lib/chapters.js';
 import {readingOrder} from '@/lib/chapterFlow.js';
 import useFetchMangaDetails from "@/hooks/useFetchMangaDetails.js";
 import {useSeriesReaderPrefs} from "@/hooks/useReaderPrefs.js";
+import useReadingSession from "@/hooks/useReadingSession.js";
 import {modeFromDetails, modeFromPages, pickMode} from "@/lib/readingMode.js";
 
 // Natural sizes of the first pages; a page that fails or takes over 5s counts as unknown.
@@ -61,6 +62,7 @@ const Reader = () => {
   const preferred = readsOf(useAtomValue(readsAtom), manga)?.group;
   const prefs = useSeriesReaderPrefs(manga);
   const {data: details, loading: detailsLoading} = useFetchMangaDetails(manga);
+  const session = useReadingSession(manga); // History's row for this reading
 
   // First visit to a series without a chosen mode: detect it once and keep it (see pickMode for the order).
   useEffect(() => {
@@ -124,8 +126,9 @@ const Reader = () => {
         onPosition={(c, page) => {
           markChapterRead(manga, c, rows, page);
           recordRead({manga, chapter: c, page});
+          session.position(c, page);
         }}
-        onFinish={(c) => { markRead({manga, keys: [readKey(c)], read: true}); track(c); }}
+        onFinish={(c) => { markRead({manga, keys: [readKey(c)], read: true}); track(c); session.finished(c); }}
       />
     </div>
   );
