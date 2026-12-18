@@ -57,7 +57,7 @@ const ReadWithDialog = ({open, onOpenChange, item, onPick}) => {
                 <div aria-label={`Searching ${sources.length} sources`} className="flex flex-col">
                   {[0, 1, 2].map(i => (
                     <div key={i} className="flex items-center gap-3 border-b py-2.5">
-                      <Skeleton className="h-15 w-10 rounded-[4px]"/>
+                      <Skeleton className="h-15 w-10 rounded-md"/>
                       <div className="flex-1 space-y-2"><Skeleton className="h-3.5 w-48"/><Skeleton className="h-3 w-24"/></div>
                     </div>
                   ))}

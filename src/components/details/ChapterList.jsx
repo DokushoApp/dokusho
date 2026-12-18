@@ -34,7 +34,7 @@ const IconAction = ({label, shortcut, children, ...props}) => (
 );
 
 /** A quiet pill (the shelf-chip family): ash text, raised fill on hover; `on` = the soft accent. */
-const Pill = ({on, className, ...props}) => (
+export const Pill = ({on, className, ...props}) => (
   <Button variant="ghost" size="sm" className={cn("rounded-full text-muted-foreground", on && "bg-primary font-bold text-primary-foreground hover:bg-primary hover:text-primary-foreground", className)} {...props}/>
 );
 
@@ -264,7 +264,7 @@ const ChapterList = ({chapters, loading, error, sortable, read, lastRead, prefer
                             {row.versions.length > 1 && !selecting && (
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
-                                  <Button variant="ghost" size="sm" className="h-5 shrink-0 gap-0.5 rounded-full bg-secondary px-2 text-[11px] font-medium text-secondary-foreground"
+                                  <Button variant="ghost" size="sm" className="h-5 shrink-0 gap-0.5 rounded-full bg-secondary px-2 text-[12px] font-medium text-secondary-foreground"
                                           onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}
                                           aria-label={`${row.versions.length} versions of ${c.number != null ? `chapter ${c.number}` : 'this chapter'}`}>
                                     {row.versions.length} versions<ChevronDown className="size-3"/>

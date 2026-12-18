@@ -1,12 +1,9 @@
-import React, {useState} from "react";
-import {useAtom, useAtomValue, useSetAtom} from "jotai";
+import React from "react";
+import {useAtom, useAtomValue} from "jotai";
 import {focusAtom} from "jotai-optics";
 import {categoriesAtom, libraryLandingAtom, saveSettingsAtom, settingsAtom} from "@/store/settings";
-import {historyAtom, removeHistoryAtom} from "@/store/history";
-import {Button} from "@/components/ui/button";
 import {Switch} from "@/components/ui/switch";
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
-import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/ui/dialog";
 import SettingRow, {CONTROL, SettingsGroup, SettingsSection} from "@/components/settings/SettingRow.jsx";
 
 const defaultShelfAtom = focusAtom(settingsAtom, optic => optic.prop("default_category"));
@@ -35,32 +32,6 @@ export const DefaultShelf = () => {
   );
 };
 
-/** Empties the History screen after asking. Read marks and the library are separate files and stay. */
-const ClearHistory = () => {
-  const count = useAtomValue(historyAtom).length;
-  const clear = useSetAtom(removeHistoryAtom);
-  const [asking, setAsking] = useState(false);
-  return (
-    <SettingRow label="Clear reading history" description="Empties the History screen. Chapters stay marked as read and your library doesn't change.">
-      <Button size="sm" variant="outline" className="hover:text-destructive" disabled={!count} onClick={() => setAsking(true)}>
-        {count ? "Clear history" : "History is empty"}
-      </Button>
-      <Dialog open={asking} onOpenChange={setAsking}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Clear reading history?</DialogTitle>
-            <DialogDescription>All {count} entries leave the History screen. Read marks, places in chapters and your library stay.</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setAsking(false)}>Cancel</Button>
-            <Button variant="destructive" onClick={() => { clear(); setAsking(false); }}>Clear history</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </SettingRow>
-  );
-};
-
 const LibrarySettings = () => {
   const [landing, setLanding] = useAtom(libraryLandingAtom);
   const [showContinue, setShowContinue] = useAtom(showContinueAtom);
@@ -83,10 +54,6 @@ const LibrarySettings = () => {
                     options={[["shelf", "Default shelf"], ["continue", "Continue reading"]]}/>
           </SettingRow>
         )}
-      </SettingsGroup>
-
-      <SettingsGroup title="History">
-        <ClearHistory/>
       </SettingsGroup>
     </SettingsSection>
   );

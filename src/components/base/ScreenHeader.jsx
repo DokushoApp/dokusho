@@ -50,11 +50,13 @@ export const Screen = ({children, className = ""}) => {
   );
 };
 
-// Settings → Appearance → Cover size; "medium" is what older versions saved for the default.
+// Settings → Appearance → Cover size; "medium" is what older versions saved for the default. A card's least width
+// follows the screen's width (cqw) between a minimum and a maximum, so cards grow on wide windows instead of
+// multiplying: Medium is about 180–210px wide at every window size.
 const GRID = {
-  small: "grid grid-cols-[repeat(auto-fill,minmax(7.25rem,1fr))] gap-x-4 gap-y-6",
-  default: "grid grid-cols-[repeat(auto-fill,minmax(8.75rem,1fr))] gap-x-6 gap-y-8",
-  large: "grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-x-6 gap-y-8",
+  small: "grid grid-cols-[repeat(auto-fill,minmax(clamp(8rem,11cqw,10.5rem),1fr))] gap-x-4 gap-y-6",
+  default: "grid grid-cols-[repeat(auto-fill,minmax(clamp(10rem,14cqw,13rem),1fr))] gap-x-6 gap-y-8",
+  large: "grid grid-cols-[repeat(auto-fill,minmax(clamp(12.5rem,17cqw,16rem),1fr))] gap-x-6 gap-y-8",
 };
 
 /** Shared cover grid: as many columns of the chosen cover size as fit, one baseline per row. */

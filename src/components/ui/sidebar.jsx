@@ -381,7 +381,7 @@ function SidebarGroupLabel({
       data-slot="sidebar-group-label"
       data-sidebar="group-label"
       className={cn(
-        "text-dim ring-sidebar-ring flex h-8 shrink-0 items-center rounded-md px-2.5 text-[11px] font-medium tracking-[0.14em] uppercase outline-hidden transition-[margin,opacity] duration-200 focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
+        "text-dim ring-sidebar-ring flex h-8 shrink-0 items-center rounded-md px-2.5 text-[12px] font-medium tracking-[0.14em] uppercase outline-hidden transition-[margin,opacity] duration-200 focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
         "group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0",
         className
       )}

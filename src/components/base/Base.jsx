@@ -12,6 +12,7 @@ import {SidebarProvider} from "@/components/ui/sidebar.jsx";
 import {TopStrip} from "./TopStrip.jsx";
 import {initializeLibraryAtom} from "@/store/library.js";
 import {initializeHistoryAtom} from "@/store/history.js";
+import {initializeSessionsAtom} from "@/store/sessions.js";
 import {initializeReadsAtom} from "@/store/reads.js";
 import {initializeSettingsAtom, saveSettingsAtom, settingsAtom} from "@/store/settings.js";
 import {loadExtensionsAtom} from "@/store/extensions.js";
@@ -33,6 +34,7 @@ const Base = () => {
   const [, initializeSettings] = useAtom(initializeSettingsAtom);
   const [, initializeExtensions] = useAtom(loadExtensionsAtom);
   const [, initializeHistory] = useAtom(initializeHistoryAtom);
+  const [, initializeSessions] = useAtom(initializeSessionsAtom);
   const [, initializeReads] = useAtom(initializeReadsAtom);
   const [, initializeExplore] = useAtom(initializeExploreAtom);
   const [, initializeTracking] = useAtom(initializeTrackingAtom);
@@ -48,6 +50,7 @@ const Base = () => {
     initializeSettings().finally(() => setSettingsReady(true));
     initializeExtensions();
     initializeHistory();
+    initializeSessions().catch(err => console.error('sessions', err));
     initializeReads();
     initializeExplore();
     initializeTracking();

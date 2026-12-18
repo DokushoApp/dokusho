@@ -51,6 +51,6 @@ export const SettingsGroup = ({title, description, action, children}) => {
   );
 };
 
-export const SettingsSection = ({children}) => <div className="flex max-w-4xl flex-col pt-2">{children}</div>;
+export const SettingsSection = ({children}) => <div className="flex flex-col pt-2">{children}</div>;
 
 export default SettingRow;
