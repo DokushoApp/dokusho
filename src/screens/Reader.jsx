@@ -18,6 +18,7 @@ import useFetchMangaDetails from "@/hooks/useFetchMangaDetails.js";
 import {useSeriesReaderPrefs} from "@/hooks/useReaderPrefs.js";
 import useReadingSession from "@/hooks/useReadingSession.js";
 import {modeFromDetails, modeFromPages, pickMode} from "@/lib/readingMode.js";
+import {useIsDownloaded} from "@/store/downloads.js";
 
 // Natural sizes of the first pages; a page that fails or takes over 5s counts as unknown.
 const pageSizes = (urls) => Promise.all(urls.map(url => new Promise(resolve => {
@@ -76,7 +77,8 @@ const Reader = () => {
 
   // One row per chapter, oldest first: the reader runs on from one to the next, stepping over versions (another
   // group's copy of this chapter isn't "next") and official-site-only chapters, which also don't count in progress.
-  const order = useMemo(() => readingOrder(chapters, preferred), [chapters, preferred]);
+  const isDownloaded = useIsDownloaded(manga);
+  const order = useMemo(() => readingOrder(chapters, preferred, isDownloaded), [chapters, preferred, isDownloaded]);
   const rows = order.filter(r => !r.external);
   const back = () => navigate(-1);
 
